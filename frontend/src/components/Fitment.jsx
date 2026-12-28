@@ -26,7 +26,7 @@ function Setups({ title, setups, onFind }) {
         {setups.map((setup, i) => (
           <li key={i}>
             {[['Front', setup.front], ['Rear', setup.rear]].filter(([, tire]) => tire).map(([axle, tire]) => (
-              <button className="btn-small" key={axle} type="button" title="Find in stock" onClick={() => onFind(searchText(tire.size))}>
+              <button className="btn-small" key={axle} type="button" title="Find services with this tire" onClick={() => onFind(searchText(tire.size))}>
                 {setup.rear && `${axle}: `}{tire.label || tire.size}
               </button>
             ))}

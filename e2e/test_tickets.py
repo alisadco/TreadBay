@@ -76,7 +76,8 @@ def test_a_canned_service(app):
     ticket = app.new_ticket()
     app.reload()
     app.open_ticket(ticket)
-    app.choose("Add a canned service", "Alignment")
+    app.fill("Add a canned service", "align")
+    app.click("Add Alignment")
     app.see("Services (1)")
     assert app.value("Service name") == "Alignment"
     app.close()

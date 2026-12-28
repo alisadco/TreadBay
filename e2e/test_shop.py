@@ -42,19 +42,20 @@ def test_inventory(app):
     app.see("No items yet.")
 
 
-def test_look_up_a_tire_size_on_a_ticket(app):
-    app.new_item(name="Defender 225/65R17", price=150, quantity=6)
-    app.new_item(name="Sport 225/45R17", price=120)
+def test_find_a_canned_service_by_tire_size(app):
+    app.new_item(name="Defender 225/65R17", price=150, quantity=9)
+    tire = app.get("/inventory")[0]["id"]
+    items = '[{"kind":"part","name":"Defender 225/65R17","qty":4,"price":150,"inventoryId":%d}]' % tire
+    app.post("/services", {"services": [{"name": "Set of four", "items": items}, {"name": "Rotate", "items": "[]"}]})
     ticket = app.new_ticket()
     app.reload()
     app.open_ticket(ticket)
-    app.fill("Look up stock", "2256517")
-    app.see("$150.00", "6 in stock")
-    app.not_see("Sport 225/45R17")
-    app.click("Add 4 Defender 225/65R17")
+    app.fill("Add a canned service", "2256517")
+    app.see("enough for 2", "$600.00")
+    app.not_see("no stock needed")
+    app.click("Add Set of four")
     app.see("Grand total: $600.00")
-    app.until(lambda: {i["name"]: i["quantity"] for i in app.get("/inventory")}
-              == {"Defender 225/65R17": 2, "Sport 225/45R17": 10}, "the tires did not leave stock")
+    app.until(lambda: app.get("/inventory")[0]["quantity"] == 5, "the tires did not leave stock")
 
 
 def test_services(app):

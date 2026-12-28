@@ -20,8 +20,9 @@ async function lookUp(reply, trim = '') {
 }
 
 describe('tire sizes that fit', () => {
-  it('finds a size in stock', async () => {
-    server.replies['GET /inventory'] = [{ ...tire, name: 'Defender 275/65R18 LT' }, { ...tire, id: 6, name: 'Value 215/50R17' }]
+  it('finds the services that use a size', async () => {
+    server.replies['GET /services'] = ['Defender 275/65R18 LT', 'Value 215/50R17'].map((name, i) => (
+      { name: `Set ${i}`, items: JSON.stringify([{ kind: 'part', inventoryId: tire.id, name, qty: 4, price: 100 }]) }))
     await lookUp({ models, model: 'fit', versions: [version('a', [], [
       setup('215/50R17'),
       setup('LT275/65R18', { factory: false, rear: { size: '285/65R18', label: '285/65R18', rim: '9Jx18' } }),
@@ -30,12 +31,12 @@ describe('tire sizes that fit', () => {
     expect(screen.getByText('Bolt pattern 5x114.3, Center bore 64.1 mm, Lug nuts M12 x 1.5, Torque 80 ft-lb (108 Nm)')).toBeTruthy()
     expect(screen.getByText('Other sizes that fit')).toBeTruthy()
     click('215/50R17 91H')
-    expect(screen.getByText('Value 215/50R17')).toBeTruthy()
-    expect(screen.queryByText('Defender 275/65R18 LT')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Add Set 1' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Add Set 0' })).toBeNull()
     click('Front: LT275/65R18 91H')
-    expect(screen.getByText('Defender 275/65R18 LT')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add Set 0' })).toBeTruthy()
     click('Rear: 285/65R18')
-    expect(screen.getByText('No items match.')).toBeTruthy()
+    expect(screen.getByText('No canned services match.')).toBeTruthy()
   })
 
   it('does not guess between versions', async () => {

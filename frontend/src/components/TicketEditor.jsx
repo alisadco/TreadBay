@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ask from './ask'
 import CustomerWindow from './CustomerWindow'
 import CarWindow from './CarWindow'
@@ -10,7 +10,7 @@ import lineMath, { cleanItems } from './lineMath'
 import printReceipt from './printReceipt'
 import Window, { WindowHead } from './Window'
 import Icon from './Icon'
-import StockLookup from './StockLookup'
+import ServiceSearch from './ServiceSearch'
 import Fitment from './Fitment'
 import Items from './Items'
 import { cents, sum } from './money'
@@ -22,7 +22,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [catalog, setCatalog] = useState([])
   const [chat, setChat] = useState(false)
   const [stock, setStock] = useState([])
-  const [stockQuery, setStockQuery] = useState('')
+  const [serviceQuery, setServiceQuery] = useState('')
+  const serviceSearch = useRef(null)
   const [openLines, setOpenLines] = useState([])
   useEffect(() => { api.inventory().then(setStock).catch(() => {}) }, [])
   useEffect(() => {
@@ -105,6 +106,11 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   // how many of each inventory part a list of items uses
   const partsUsed = (items) => items.filter((i) => i.kind === 'part' && i.inventoryId)
     .reduce((used, i) => used.set(i.inventoryId, (used.get(i.inventoryId) ?? 0) + (Number(i.qty) || 0)), new Map())
+  // how many times the stock covers a service; Infinity when it uses no parts from stock
+  const enoughFor = (service) => Math.min(...[...partsUsed(service.items)].map(([id, qty]) => {
+    const part = stock.find((s) => s.id === id)
+    return part && qty > 0 ? Math.max(0, Math.floor(part.quantity / qty)) : Infinity
+  }))
   const shortOf = (service) => [...partsUsed(service.items)]
     .map(([id, qty]) => ({ part: stock.find((s) => s.id === id), qty }))
     .find(({ part, qty }) => part && (part.quantity <= 0 || part.quantity < qty))?.part
@@ -117,11 +123,6 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
     const used = partsUsed(service.items)
     setStock(stock.map((s) => ({ ...s, quantity: s.quantity - (used.get(s.id) ?? 0) })))
     setLines([...lines, { ...service }])
-  }
-
-  function addPart(part, qty) {
-    const items = [{ kind: 'part', inventoryId: part.id, name: part.name, qty, price: part.price }]
-    addService({ name: part.name, items, price: sum(items) })
   }
 
   // fill in a car automatically only when the customer has exactly one
@@ -247,7 +248,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
                 {car.vin && <span>VIN {car.vin}</span>}
                 <span>Odometer in {odo.odoIn === '' ? '-' : odo.odoIn}, out {odo.odoOut === '' ? '-' : odo.odoOut}</span>
               </div>
-              <Fitment key={`${car.id} ${describe(car)}`} api={api} car={car} onFind={setStockQuery} />
+              <Fitment key={`${car.id} ${describe(car)}`} api={api} car={car} onFind={(size) => { setServiceQuery(size); serviceSearch.current.focus() }} />
             </>
           ) : (
             <SearchField key={customer?.id ?? 'none'} label="Vehicle" placeholder="Plate, VIN, year, make or model"
@@ -261,22 +262,14 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
 
       <section className="box">
       <h3>Services ({lines.length})</h3>
-      <StockLookup stock={stock} query={stockQuery} setQuery={setStockQuery} onAdd={addPart} />
-      <div className="bar add-service">
-        <select aria-label="Add a canned service" value="" onChange={(e) => addService(catalog[e.target.value])}>
-          <option value="" disabled>+ Add a canned service</option>
-          {catalog.map((s, i) => (
-            <option key={i} value={i} disabled={!!shortOf(s)}>
-              {s.name} (${s.price.toFixed(2)}){shortOf(s) ? ' - out of stock' : ''}
-            </option>
-          ))}
-        </select>
+      <ServiceSearch services={catalog} enoughFor={enoughFor} inputRef={serviceSearch} query={serviceQuery} setQuery={setServiceQuery}
+        onAdd={addService}>
         <button className="btn-primary" type="button" disabled={lines.length >= MAX_TICKET_SERVICES} onClick={() => {
           setLines([...lines, { name: '', price: 0, items: [] }])
           setOpenLines([...openLines, lines.length])
         }}>+ New service</button>
-      </div>
-      {lines.length === 0 && <p className="empty">Nothing on this ticket yet. Look up a part, or add a service.</p>}
+      </ServiceSearch>
+      {lines.length === 0 && <p className="empty">Nothing on this ticket yet. Add a canned service, or a new one.</p>}
       {lines.map((line, i) => {
         const open = openLines.includes(i)
         const items = itemsOf(line)

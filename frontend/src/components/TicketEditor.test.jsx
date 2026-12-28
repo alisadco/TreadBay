@@ -20,11 +20,18 @@ async function openTicket(changes = {}) {
   await screen.findByText(/^Grand total/)
 }
 
+// types in the search box and returns the button of the canned service it finds
+async function findService(words) {
+  type('Add a canned service', words)
+  return screen.findByRole('button', { name: /^Add (Four tires|Flat repair)$/ })
+}
+
 describe('services', () => {
   it('adds a canned service and saves the new total', async () => {
     await openTicket()
-    await screen.findByText('Four tires ($400.00)')
-    pick('Add a canned service', '0')
+    await findService('four')
+    expect(screen.getByText('$400.00')).toBeTruthy()
+    click('Add Four tires')
     expect(total()).toBe('Grand total: $420.00')
     await until(() => expect(saves()).toHaveLength(1))
     expect(lastSave()).toMatchObject({ customerId: 7, vehicleId: 3, odoIn: null })
@@ -35,40 +42,43 @@ describe('services', () => {
   it('won’t add more parts than are in stock', async () => {
     server.replies['GET /inventory'] = [{ ...tire, quantity: 3 }]
     await openTicket()
-    expect((await screen.findByText(/^Four tires/)).textContent).toContain('out of stock')
-    pick('Add a canned service', '0')
-    expect(screen.getAllByText('Not enough Tire in stock (3 left).')).not.toHaveLength(0)
+    const add = await findService('four')
+    expect(add.disabled).toBe(true)
+    expect(screen.getByText('out of stock')).toBeTruthy()
+    fireEvent.click(add)
     expect(total()).toBe('Grand total: $20.00')
   })
 
-  it('looks up a tire size and adds a set of four', async () => {
-    server.replies['GET /inventory'] = [
-      { ...tire, id: 6, name: 'Budget 225/65R17', quantity: 0 },
-      { ...tire, id: 7, name: 'Value 225/65R17', quantity: 2 },
-      { ...tire, id: 8, name: 'Defender 225/65R17', price: 150, quantity: 6 },
+  it('lists canned services with how many the stock covers', async () => {
+    server.replies['GET /inventory'] = [{ ...tire, name: 'Defender 225/65R17', quantity: 9 }]
+    const part = { kind: 'part', inventoryId: 5, name: 'Defender 225/65R17', price: 100 }
+    server.replies['GET /services'] = [
+      { name: 'Four tires', items: JSON.stringify([{ ...part, qty: 4 }]) },
+      { name: 'Flat repair', items: '[{"kind":"misc","name":"Patch","qty":1,"price":30}]' },
     ]
     await openTicket()
-    type('Look up stock', 'zzz')
-    expect(screen.getByText('No items match.')).toBeTruthy()
-    type('Look up stock', '2256517')
-    await screen.findByText('6 in stock')
-    expect(screen.getAllByText(/225\/65R17$/).map((e) => e.textContent)).toEqual(['Value 225/65R17', 'Defender 225/65R17', 'Budget 225/65R17'])
-    const button = (name) => screen.getByRole('button', { name })
-    expect(button('Add 1 Budget 225/65R17').disabled).toBe(true)
-    expect(button('Add 1 Value 225/65R17').disabled).toBe(false)
-    expect(button('Add 4 Value 225/65R17').disabled).toBe(true)
-    click('Add 4 Defender 225/65R17')
-    expect(screen.getByLabelText('Look up stock').value).toBe('')
-    expect(total()).toBe('Grand total: $620.00')
-    await until(() => expect(lastSave()?.services[1]).toMatchObject({ name: 'Defender 225/65R17', price: 600 }))
-    expect(JSON.parse(lastSave().services[1].items)).toEqual([{ kind: 'part', inventoryId: 8, name: 'Defender 225/65R17', qty: 4, price: 150 }])
+    const box = screen.getByLabelText('Add a canned service')
+    fireEvent.focus(box)
+    await until(() => expect(screen.getByRole('button', { name: 'Add Four tires' }).textContent).toBe('Four tiresenough for 2$400.00'))
+    expect(screen.getByRole('button', { name: 'Add Flat repair' }).textContent).toContain('no stock needed')
+    expect(screen.queryByRole('button', { name: /Defender/ })).toBeNull() // parts are not listed by themselves
+    type('Add a canned service', 'zzz')
+    expect(screen.getByText('No canned services match.')).toBeTruthy()
+    type('Add a canned service', '2256517')
+    expect(screen.queryByRole('button', { name: 'Add Flat repair' })).toBeNull()
+    click('Add Four tires')
+    expect(box.value).toBe('')
+    expect(total()).toBe('Grand total: $420.00')
+    fireEvent.click(box)
+    expect(screen.getByRole('button', { name: 'Add Four tires' }).textContent).toContain('enough for 1')
+    fireEvent.blur(box)
+    expect(screen.queryByRole('button', { name: 'Add Four tires' })).toBeNull()
   })
 
   it('stops at 30 services', async () => {
     server.replies['GET /tickets/1/services'] = Array(30).fill(rotate)
     await openTicket()
-    await screen.findByText(/^Flat repair/)
-    pick('Add a canned service', '1')
+    fireEvent.click(await findService('flat'))
     expect(screen.getAllByText('A ticket can have at most 30 services.')).not.toHaveLength(0)
   })
 

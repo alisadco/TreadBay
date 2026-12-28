@@ -33,9 +33,9 @@ A shop management app for tire shops: track each job from estimate to invoice.
 **Inventory and vehicles**
 - Stock that follows parts on tickets, min/max levels and a reorder report
 - Tire size search that accepts `2256517`, `225/65R17` or `225 65 17`
-- Stock lookup on a ticket, with prices and one-click sets of four
+- Canned service search on a ticket, by name or tire size, showing how many the stock covers
 - VIN camera scanning and decoding
-- Tire sizes, pressures and wheel torque for a ticket's vehicle, with one-click stock search
+- Tire sizes, pressures and wheel torque for a ticket's vehicle, with one-click search for services that use a size
 - Card and cash payment records, including deposits
 - Only fully paid tickets can move to Invoice
 
