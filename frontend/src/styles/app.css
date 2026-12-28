@@ -161,6 +161,10 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .stock-lookup li { display: flex; flex-wrap: wrap; gap: .5rem .9rem; align-items: center; padding: .5rem 0; }
 .stock-lookup li + li { border-top: 1px solid var(--line); }
 .stock-lookup li > span:first-child { flex: 1; min-width: 10rem; overflow-wrap: anywhere; }
+.fitment { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
+.fitment ul { list-style: none; margin: 0; padding: 0; }
+.fitment li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
+.fitment li small { flex: 1 0 100%; color: var(--muted); }
 .stock-list { gap: 0; padding: 0; overflow-x: auto; }
 .stock-row { display: grid; grid-template-columns: minmax(12rem, 1fr) repeat(5, 5.5rem) 10rem; gap: .75rem; align-items: center; min-width: 58rem; padding: .55rem 1.1rem; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .stock-row:first-child { border-top: 0; background: var(--sunken); font-size: .85rem; color: var(--muted); }

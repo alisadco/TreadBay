@@ -1,7 +1,10 @@
 package com.treadbay.backend.api;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.when;
 
+import com.treadbay.backend.service.WheelSizeClient;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +57,20 @@ class CustomersAndCarsIT extends ApiTest {
         assertTrue(car.get("plateState").isNull());
         send(200, shop + "/cars/999999", Map.of("year", 2020, "make", "Honda", "model", "Fit")); // nothing to change
         send(400, shop + "/customers/999999/cars", civic(""));
+    }
+
+    @Test
+    void looksUpTireSizesForItsOwnCars() throws Exception {
+        String path = "/cars/" + addCar(addCustomer("Ann", "3135550101"), civic("")) + "/fitment";
+        assertTrue(read(503, shop + path).get("message").stringValue().contains("not set up"));
+
+        when(wheelSize.configured()).thenReturn(true);
+        when(wheelSize.models("honda", 2019)).thenReturn(List.of(new WheelSizeClient.Model("civic", "Civic")));
+        assertEquals("civic", read(200, shop + path).get("model").stringValue());
+        read(400, shop + path + "?model=" + "x".repeat(101));
+        read(404, shop + "/cars/999999/fitment");
+        String mine = shop;
+        as(register(), () -> read(404, mine + path));
     }
 
     @Test

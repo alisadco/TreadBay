@@ -2,7 +2,9 @@ package com.treadbay.backend.controller;
 
 import com.treadbay.backend.dto.CarDto;
 import com.treadbay.backend.dto.CarMatchResponse;
+import com.treadbay.backend.dto.FitmentResponse;
 import com.treadbay.backend.service.CarService;
+import com.treadbay.backend.service.FitmentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.security.Principal;
@@ -20,9 +22,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class CarController {
 
     private final CarService carService;
+    private final FitmentService fitmentService;
 
-    public CarController(CarService carService) {
+    public CarController(CarService carService, FitmentService fitmentService) {
         this.carService = carService;
+        this.fitmentService = fitmentService;
     }
 
     @GetMapping("/cars")
@@ -35,6 +39,12 @@ public class CarController {
     public void edit(@PathVariable Long shopId, @PathVariable Long carId,
             @Valid @RequestBody CarDto car, Principal principal) {
         carService.edit(shopId, carId, car, principal);
+    }
+
+    @GetMapping("/cars/{carId}/fitment")
+    public FitmentResponse fitment(@PathVariable Long shopId, @PathVariable Long carId,
+            @RequestParam(required = false) @Size(max = 100) String model, Principal principal) {
+        return fitmentService.find(shopId, carId, model, principal);
     }
 
     @PostMapping("/customers/{customerId}/cars")

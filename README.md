@@ -35,6 +35,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Tire size search that accepts `2256517`, `225/65R17` or `225 65 17`
 - Stock lookup on a ticket, with prices and one-click sets of four
 - VIN camera scanning and decoding
+- Tire sizes, pressures and wheel torque for a ticket's vehicle, with one-click stock search
 - Card and cash payment records, including deposits
 - Only fully paid tickets can move to Invoice
 
@@ -71,7 +72,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 **Vehicle lookup**
 - [x] Camera VIN scanning
 - [x] VIN decoding with the NHTSA vPIC database
-- [ ] Tire and wheel fitment from the Wheel-Size API
+- [x] Tire and wheel fitment from the Wheel-Size API
 - [ ] License plate search through a plate-to-VIN service
 
 ## Suggested additions
@@ -118,12 +119,13 @@ npm install
 npm run dev
 ```
 
-To send texts, set these in terminal 1 before starting the backend (never commit them):
+To send texts and look up tire sizes, put these in `backend/.env` before starting the backend. Git ignores that file; never commit it. With the Twilio lines filled in, texts sent from your local copy are real.
 
-```powershell
-$env:TWILIO_ACCOUNT_SID="..."
-$env:TWILIO_AUTH_TOKEN="..."
-$env:TWILIO_FROM_NUMBER="+1..."
+```
+TWILIO_ACCOUNT_SID=...
+TWILIO_AUTH_TOKEN=...
+TWILIO_FROM_NUMBER=+1...
+WHEELSIZE_API_KEY=...
 ```
 
 Open http://localhost:5173 and create an account. For Storybook, run `npm run storybook` in `frontend`.

@@ -40,6 +40,7 @@ Copy [.env.example](.env.example) to a file on your computer and fill it in:
 | `DATA_DIR` | The dataset path from step 1 |
 | `WEB_PORT` | The port for the app, 8088 unless you change it |
 | `TWILIO_...` | Leave empty until text messages are set up |
+| `WHEELSIZE_API_KEY` | For tire size lookup. Leave empty to go without. |
 
 In Jenkins, open **Manage Jenkins > Credentials > System > Global credentials > Add Credentials**, choose **Secret file**, upload the file and set the ID to `treadbay-env`. Keep a copy of the password somewhere safe, and never commit the file.
 

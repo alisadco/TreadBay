@@ -24,6 +24,10 @@ final class Errors {
         return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
+    static ResponseStatusException unavailable(String message) {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, message);
+    }
+
     static ResponseStatusException conflict() {
         return new ResponseStatusException(HttpStatus.CONFLICT);
     }

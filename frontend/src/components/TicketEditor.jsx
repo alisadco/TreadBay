@@ -11,6 +11,7 @@ import printReceipt from './printReceipt'
 import Window, { WindowHead } from './Window'
 import Icon from './Icon'
 import StockLookup from './StockLookup'
+import Fitment from './Fitment'
 import Items from './Items'
 import { cents, sum } from './money'
 import describe from './describe'
@@ -21,6 +22,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [catalog, setCatalog] = useState([])
   const [chat, setChat] = useState(false)
   const [stock, setStock] = useState([])
+  const [stockQuery, setStockQuery] = useState('')
   const [openLines, setOpenLines] = useState([])
   useEffect(() => { api.inventory().then(setStock).catch(() => {}) }, [])
   useEffect(() => {
@@ -245,6 +247,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
                 {car.vin && <span>VIN {car.vin}</span>}
                 <span>Odometer in {odo.odoIn === '' ? '-' : odo.odoIn}, out {odo.odoOut === '' ? '-' : odo.odoOut}</span>
               </div>
+              <Fitment key={`${car.id} ${describe(car)}`} api={api} car={car} onFind={setStockQuery} />
             </>
           ) : (
             <SearchField key={customer?.id ?? 'none'} label="Vehicle" placeholder="Plate, VIN, year, make or model"
@@ -258,7 +261,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
 
       <section className="box">
       <h3>Services ({lines.length})</h3>
-      <StockLookup stock={stock} onAdd={addPart} />
+      <StockLookup stock={stock} query={stockQuery} setQuery={setStockQuery} onAdd={addPart} />
       <div className="bar add-service">
         <select aria-label="Add a canned service" value="" onChange={(e) => addService(catalog[e.target.value])}>
           <option value="" disabled>+ Add a canned service</option>

@@ -20,6 +20,7 @@ services:
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
+      WHEELSIZE_API_KEY: ${WHEELSIZE_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

@@ -1,12 +1,10 @@
-import { useState } from 'react'
 import Icon from './Icon'
 import findStock from './findStock'
 
 const AMOUNTS = [1, 4] // one part, or a set of tires
 
 // answers "do you have this, and how much?" and puts it on the ticket
-export default function StockLookup({ stock, onAdd }) {
-  const [query, setQuery] = useState('')
+export default function StockLookup({ stock, query, setQuery, onAdd }) {
   const found = query.trim()
     ? findStock(stock, query).sort((a, b) => (b.quantity > 0) - (a.quantity > 0)) // in stock first
     : []

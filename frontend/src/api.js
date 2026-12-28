@@ -101,7 +101,7 @@ export function ticketApi(shopId) {
   }
   async function read(path) {
     const res = await fetch(base + path)
-    if (!res.ok) throw new Error('Could not load. Try again.')
+    if (!res.ok) throw await refusal(res, 'Could not load. Try again.')
     return res.json()
   }
   return {
@@ -114,6 +114,7 @@ export function ticketApi(shopId) {
     editCustomer: (id, customer) => send(`/customers/${id}`, customer),
     removeCar: (customerId, carId) => send(`/customers/${customerId}/cars/${carId}/remove`),
     editCar: (id, car) => send(`/cars/${id}`, car),
+    fitment: (carId, model = '') => read(`/cars/${carId}/fitment?model=${encodeURIComponent(model)}`),
     history: (key, id) => read(`/tickets?${key}=${id}`),
     inventory: () => read('/inventory'),
     saveItem: (item) => send('/inventory', item),

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.treadbay.backend.TestDatabase;
 import com.treadbay.backend.service.TwilioClient;
+import com.treadbay.backend.service.WheelSizeClient;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ abstract class ApiTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean TwilioClient twilio; // no test ever sends a real text
+    @MockitoBean WheelSizeClient wheelSize; // or uses up a real lookup
 
     String email;
     String shop; // such as /api/shops/1
