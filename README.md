@@ -20,6 +20,11 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Search by name, phone, vehicle, plate, service or ticket number
 - Colored tags and service counts on cards
 
+**Notes on tickets**
+- A chat on each ticket for the people in the shop; customers never see it and it is never printed
+- A card shows how many notes are new to you, with the latest one, until you read them
+- People delete their own notes; owners and managers can delete anyone's
+
 **Customers and vehicles**
 - Search customers by name, phone or email
 - Contact and address details

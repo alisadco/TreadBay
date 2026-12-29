@@ -21,6 +21,8 @@ const defaults = () => ({
   'GET /tickets': [ticket],
   'GET /tickets/1/services': [rotate],
   'GET /tickets/1/payments': [],
+  'GET /tickets/1/notes': { lastRead: 0, notes: [] },
+  'GET /notes': [],
   'GET /customers/7': ann,
   'GET /inventory': [tire],
   'GET /services': [
@@ -35,6 +37,7 @@ const defaults = () => ({
 export const server = {
   replies: {},
   requests: [],
+  onScreen: true, // whether the page counts everything as scrolled into view
   /** Everything posted to a path. */
   sent: (path) => server.requests.filter((r) => r.method === 'POST' && r.path === path).map((r) => r.body),
   /** Makes a request fail, optionally with the server's own explanation. */
@@ -60,7 +63,13 @@ export function startFakeServer() {
   beforeEach(() => {
     server.replies = defaults()
     server.requests = []
+    server.onScreen = true
     vi.stubGlobal('fetch', vi.fn(answer))
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(report) { this.report = report }
+      observe() { this.report([{ isIntersecting: server.onScreen }]) }
+      disconnect() {}
+    })
     // parts of the browser that jsdom leaves out
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
     Element.prototype.scrollIntoView = () => Promise.resolve() // as newer browsers do

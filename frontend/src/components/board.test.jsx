@@ -87,12 +87,11 @@ describe('the board', () => {
     expect(cards('Estimate')).toHaveLength(30)
   })
 
-  it('opens a ticket by click or Enter, but not from its phone link', () => {
+  it('opens a ticket by click or Enter, and its phone number is not a link', () => {
     const onOpen = vi.fn()
     showBoard({ onOpen })
+    expect(within(cardOf(1)).queryByRole('link')).toBeNull()
     fireEvent.click(screen.getByText('3135550199'))
-    expect(onOpen).not.toHaveBeenCalled()
-    fireEvent.click(cardOf(1))
     fireEvent.keyDown(cardOf(2), { key: 'Enter' })
     fireEvent.keyDown(cardOf(2), { key: 'a' })
     expect(onOpen.mock.calls.map(([t]) => t.id)).toEqual([1, 2])

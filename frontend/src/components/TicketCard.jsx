@@ -1,4 +1,5 @@
 import CardTags from './CardTags'
+import Icon from './Icon'
 import { money } from './money'
 
 const CAR_COLORS = {
@@ -13,7 +14,7 @@ function groupServices(services) {
   return [...counts]
 }
 
-export default function TicketCard({ id, car, customerName, phone, services: lines = [], price, plate, tags = [], paid = 0, onTags }) {
+export default function TicketCard({ id, car, customerName, phone, services: lines = [], price, plate, tags = [], paid = 0, notes, onTags }) {
   const paint = CAR_COLORS[car?.split(' ')[0]]
 
   const services = groupServices(lines)
@@ -30,7 +31,7 @@ export default function TicketCard({ id, car, customerName, phone, services: lin
       </h3>
       <div className="ticket-customer">
         <span>{customerName || 'No customer'}</span>
-        {phone ? <a href={`tel:${phone}`}>{phone}</a> : <span>No phone</span>}
+        <span>{phone || 'No phone'}</span>
       </div>
       {services.length > 0 && (
         <p className="ticket-service" title={services.map(([name, n]) => (n > 1 ? `${name} x${n}` : name)).join(', ')}>
@@ -42,6 +43,13 @@ export default function TicketCard({ id, car, customerName, phone, services: lin
             </span>
           ))}
         </p>
+      )}
+      {notes?.unread > 0 ? (
+        <p className="note-flag new" title={`${notes.author}: ${notes.body}`}>
+          <Icon name="note" size={14} /><b>{notes.unread} new</b><span>{notes.author}: {notes.body}</span>
+        </p>
+      ) : notes?.total > 0 && (
+        <p className="note-flag"><Icon name="note" size={14} />{notes.total} {notes.total === 1 ? 'note' : 'notes'}</p>
       )}
       {(onTags || tags.length > 0) && <CardTags tags={tags} onSave={onTags} />}
       <footer>

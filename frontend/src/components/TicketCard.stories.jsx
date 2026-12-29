@@ -16,6 +16,8 @@ export default {
 export const Estimate = {}
 export const Deposit = { args: { paid: 40, plate: 'MI ABC123' } }
 export const Paid = { args: { paid: 120, tags: [{ name: 'Rush', color: '#c81e1e' }] } }
+export const NewNote = { args: { notes: { total: 3, unread: 2, author: 'Mike', body: 'Left rear stud is stripped, need approval' } } }
+export const ReadNotes = { args: { notes: { total: 3, unread: 0 } } }
 export const LongText = {
   args: {
     car: '2022 Chevrolet Silverado 2500 HD High Country',

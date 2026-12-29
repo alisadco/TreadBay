@@ -66,8 +66,9 @@ describe('dragging with a finger', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
-  it('does not start from a phone number or a button', () => {
-    fireEvent.touchStart(screen.getByRole('link'), at(10, 10))
+  it('does not start from a button', () => {
+    const button = card().appendChild(document.createElement('button'))
+    fireEvent.touchStart(button, at(10, 10))
     wait(400)
     expect(document.querySelector('.touch-ghost')).toBeNull()
   })

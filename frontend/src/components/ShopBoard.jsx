@@ -6,10 +6,14 @@ import { getBoard, getTickets, saveBoard, ticketApi } from '../api'
 import Window from './Window'
 import Icon from './Icon'
 
+const LOOK_EVERY = 30000 // for new notes
+
 export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [query, setQuery] = useState('')
   const [board, setBoard] = useState(null)
   const [tickets, setTickets] = useState([])
+  const [notes, setNotes] = useState({}) // what each card shows about its notes, by ticket
+  const asked = useRef(0)
   const [openId, setOpenId] = useState(null)
   const [version, setVersion] = useState(0) // redraws the board after a move from the ticket
   const [error, setError] = useState('')
@@ -28,6 +32,21 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
     Promise.all([getBoard(shopId), getTickets(shopId)])
       .then(([b, t]) => { setTickets(t); setBoard(b) })
       .catch(fail)
+  }, [shopId])
+
+  async function loadNotes() {
+    const turn = ++asked.current
+    const list = await ticketApi(shopId).noteSummaries().catch(() => null) // the board works without them
+    if (list && turn === asked.current) setNotes(Object.fromEntries(list.map((n) => [n.ticketId, n])))
+  }
+
+  useEffect(() => {
+    loadNotes()
+    const look = () => { if (!document.hidden) loadNotes() }
+    const timer = setInterval(look, LOOK_EVERY)
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadNotes only depends on the shop
   }, [shopId])
 
   function save(next) {
@@ -100,12 +119,12 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
         <TicketEditor ticket={open} shopName={shopName} canDelete={canDelete}
           columns={[{ id: 'estimate', name: 'Estimate' }, ...board.columns, { id: 'invoice', name: 'Invoice' }]}
           columnId={board.placements.find((p) => p.ticketId === open.id)?.columnId ?? 'estimate'}
-          onMove={(columnId) => moveTicket(open.id, columnId)} api={api} onDelete={remove} onChanged={refresh}
+          onMove={(columnId) => moveTicket(open.id, columnId)} api={api} onDelete={remove} onChanged={refresh} onNotes={loadNotes}
           onProblem={(problem) => { unsaved.current = problem }} onClose={closeTicket}
 />
         </Window>
       )}
-      <TicketBoard key={version} tickets={tickets} matches={(t) => shown.includes(t)} initialColumns={board.columns} initialPlacements={board.placements}
+      <TicketBoard key={version} tickets={tickets} notes={notes} matches={(t) => shown.includes(t)} initialColumns={board.columns} initialPlacements={board.placements}
         onChange={save} onTags={saveTags} onOpen={(t) => setOpenId(t.id)} />
     </>
   )

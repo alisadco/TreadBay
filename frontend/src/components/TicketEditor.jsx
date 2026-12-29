@@ -5,6 +5,7 @@ import CarWindow from './CarWindow'
 import { CustomerSearch, FieldError, SearchField } from './fields'
 import Payments from './Payments'
 import Messages from './Messages'
+import Notes from './Notes'
 import useAutosave from './useAutosave'
 import lineMath, { cleanItems, isSameService } from './lineMath'
 import printReceipt from './printReceipt'
@@ -17,7 +18,7 @@ import { cents, sum } from './money'
 import describe from './describe'
 import { MAX_QTY, MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
 
-export default function TicketEditor({ ticket, shopName, api, columns, columnId, canDelete, onMove, onChanged, onProblem, onDelete, onClose }) {
+export default function TicketEditor({ ticket, shopName, api, columns, columnId, canDelete, onMove, onChanged, onNotes, onProblem, onDelete, onClose }) {
   const [customer, setCustomer] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [chat, setChat] = useState(false)
@@ -41,6 +42,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [shop, setShop] = useState(null)
   const [customerForm, setCustomerForm] = useState(null)
   const [carForm, setCarForm] = useState(null)
+  const [draft, setDraft] = useState(false) // a note was typed but not sent
   const [error, setError] = useState('')
   const [saveState, setSaveState] = useState('')
   const car = customer?.cars.find((c) => c.id === vehicleId)
@@ -72,7 +74,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const nameless = (l) => !l.name.trim() && (itemsOf(l).length > 0 || Number(l.price) > 0)
   // asks before closing when something on screen would be lost
   const unsaved = problem || ((lines ?? []).some(nameless) ? 'A service without a name is not saved.' : '')
-  useEffect(() => { onProblem?.(unsaved) }, [unsaved])
+  const losing = unsaved || (draft ? 'The note you typed was not sent.' : '')
+  useEffect(() => { onProblem?.(losing) }, [losing])
   useEffect(() => () => onProblem?.(''), [])
 
   // writes the ticket with any changes that haven't reached state yet
@@ -325,6 +328,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
         )
       })}
       </section>
+      <Notes api={api} ticketId={ticket.id} canDelete={canDelete} onChanged={onNotes} onDraft={setDraft} />
       </div>
       <aside className="stack">
         <section className="box">

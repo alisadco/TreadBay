@@ -1,3 +1,6 @@
+from selenium.webdriver import Keys
+
+
 def saved(app, ticket):
     return next(t for t in app.get("/tickets") if t["id"] == ticket)
 
@@ -175,3 +178,33 @@ def test_messages_need_consent_and_twilio(app):
     customer = app.get("/customers?q=Ann")[0]["id"]
     app.until(lambda: app.get(f"/customers/{customer}/messages")["consent"], "consent was not saved")
     assert not app.find('//button[.="Send message"]').is_enabled()
+
+
+def test_a_coworkers_note_shows_on_the_card_until_it_is_read(app):
+    ticket = app.new_ticket(("Flat repair", 25))
+    owner, code = app.email, app.api("GET", "/api/auth/me")["shops"][0]["joinCode"]
+    app.new_account()
+    app.api("POST", "/api/shops/join", {"code": code})
+    app.reload()
+    app.open_ticket(ticket)
+    app.see("No notes yet.")
+    app.fill("Write a note", "Stud is stripped")
+    app.field("Write a note").send_keys(Keys.ENTER)
+    app.until(lambda: app.value("Write a note") == "", "the note was not sent")
+    app.fill("Write a note", "Car is on lift 2" + " and waiting" * 30)
+    app.click("Send")
+    app.until(lambda: len(app.get(f"/tickets/{ticket}/notes")["notes"]) == 2, "the notes were not saved")
+    app.close()
+    app.see("2 notes")
+
+    app.log_in(owner)
+    app.reload()
+    app.see("2 new Test User: Car is on lift 2")
+    assert app.column("Estimate").size["width"] == app.column("Invoice").size["width"], "a long note stretched the column"
+    app.open_ticket(ticket)
+    app.until(lambda: app.field("Write a note").location_once_scrolled_into_view, "no place to write")
+    app.see("Stud is stripped", "Car is on lift 2")
+    app.until(lambda: app.get("/notes")[0]["unread"] == 0, "the notes were not marked as read")
+    app.close()
+    app.see("2 notes")
+    app.not_see("2 new")

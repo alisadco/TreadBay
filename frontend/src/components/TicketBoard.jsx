@@ -14,7 +14,7 @@ const SAMPLE_TICKETS = [
   { id: 101, car: 'Blue 2019 Honda Civic EX', customerName: 'Sam Carter', phone: '313-555-0142', services: [{ name: 'Mount and balance', qty: 4 }], price: 120 },
 ]
 
-export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns = [], initialPlacements = [], onChange, onOpen, onTags, matches = () => true }) {
+export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns = [], initialPlacements = [], onChange, onOpen, onTags, matches = () => true, notes = {} }) {
   const [columns, setColumns] = useState([ESTIMATE, ...initialColumns, INVOICE])
   const [limits, setLimits] = useState({})
   // the order of this list is the order of the cards
@@ -129,7 +129,7 @@ export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns =
                   onDragStart={(e) => e.dataTransfer.setData('text/plain', ticket.id)}
                   onDragEnd={() => setOver(null)}
                   onDrop={(e) => dropOnCard(e, column, inColumn, i)}>
-                  <TicketCard {...ticket} onTags={onTags && ((tags) => onTags(ticket.id, tags))} />
+                  <TicketCard {...ticket} notes={notes[ticket.id]} onTags={onTags && ((tags) => onTags(ticket.id, tags))} />
                 </div>
               ))}
             </div>
