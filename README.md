@@ -10,7 +10,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Register, log in and log out
 - Create, join, switch and leave shops
 - Owner, manager and tech roles: whoever creates a shop owns it, and anyone who joins with the code starts as a tech
-- Owners see everyone in the shop and set their roles; techs can't see Reports or delete tickets
+- Owners see everyone in the shop, set their roles, remove people and change the join code (removing someone changes it too); techs can't see Reports or delete tickets
 - Font size setting
 
 **Ticket board**
@@ -84,7 +84,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 
 - [ ] Appointment calendar
 - [x] Owner, manager and technician roles
-- [ ] Remove someone from a shop
+- [x] Remove someone from a shop
 - [ ] Assign a technician to a ticket
 - [ ] Digital inspections with photos, tread depth and tire pressure
 - [ ] Customer signature to approve work
@@ -98,7 +98,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - [x] Automated tests, run by Jenkins before each update
 - [ ] Automatic backups that have been tested by restoring one
 - [ ] Login attempt limits
-- [ ] Protected join codes (approval, rotation and attempt limits)
+- [ ] Protected join codes (approval and attempt limits; owners can already change the code)
 
 ## Tech stack
 

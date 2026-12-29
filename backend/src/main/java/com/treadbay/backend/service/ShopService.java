@@ -78,8 +78,33 @@ public class ShopService {
         List<Membership> everyone = memberships.findShopLocked(id);
         Membership mine = find(everyone, user);
         if (everyone.size() > 1) requireAnotherOwner(everyone, mine);
-        memberships.delete(mine);
+        remove(mine, user, id);
+    }
 
+    /** Also changes the join code, or the person could use it to come straight back. */
+    @Transactional
+    public void removeMember(Long id, Long userId, Principal principal) {
+        // locked in the same order as joining, and before checking who may do this
+        Shop shop = shops.findLocked(id).orElseThrow(Errors::notFound);
+        List<Membership> everyone = memberships.findShopLocked(id);
+        access.requireOwner(id, principal);
+        User user = users.findById(userId).orElseThrow(Errors::notFound);
+        Membership member = find(everyone, user);
+        if (user.getEmail().equals(principal.getName())) {
+            throw Errors.badRequest("To remove yourself, use Leave shop.");
+        }
+        remove(member, user, id);
+        shop.setJoinCode(newCode());
+    }
+
+    @Transactional
+    public void changeJoinCode(Long id, Principal principal) {
+        access.requireOwner(id, principal);
+        shops.findLocked(id).orElseThrow(Errors::notFound).setJoinCode(newCode());
+    }
+
+    private void remove(Membership membership, User user, Long id) {
+        memberships.delete(membership);
         if (user.getDefaultShop() != null && user.getDefaultShop().getId().equals(id)) {
             user.setDefaultShop(memberships.findUser(user.getId()).stream()
                 .map(Membership::getShop).filter(shop -> !shop.getId().equals(id)).findFirst().orElse(null));

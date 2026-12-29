@@ -75,4 +75,16 @@ public class ShopController {
     ) {
         shopService.setRole(id, userId, request.role(), principal);
     }
+
+    @PostMapping("/{id}/members/{userId}/remove")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@PathVariable Long id, @PathVariable Long userId, Principal principal) {
+        shopService.removeMember(id, userId, principal);
+    }
+
+    @PostMapping("/{id}/join-code")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeJoinCode(@PathVariable Long id, Principal principal) {
+        shopService.changeJoinCode(id, principal);
+    }
 }

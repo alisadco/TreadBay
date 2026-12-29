@@ -174,3 +174,30 @@ def test_an_owner_makes_someone_a_manager(app):
     app.reload()
     app.open("Reports")
     app.see("No payments were taken in this time.")
+
+
+def test_an_owner_removes_someone_and_changes_the_code(app):
+    owner = app.email
+    code = lambda: app.api("GET", "/api/auth/me")["shops"][0]["joinCode"]
+    first = code()
+    coworker = app.new_account()
+    app.api("POST", "/api/shops/join", {"code": first})
+    app.log_in(owner)
+    app.reload()
+    app.open("Shops")
+    app.see("People (2)")
+    app.click("Remove Test User")
+    app.answer("Remove Test User from this shop?")
+    app.see("People (1)", "The shop has a new join code.")
+    second = code()
+    assert second != first
+    app.see(second)
+    app.click("Change code")
+    app.answer("Change the join code?")
+    app.not_see(second)
+    app.see(code())
+    app.log_in(coworker)
+    app.api("POST", "/api/shops/join", {"code": first}, expect=(404,))
+    app.api("POST", "/api/shops/join", {"code": second}, expect=(404,))
+    app.reload()
+    app.see("Welcome, Test User")

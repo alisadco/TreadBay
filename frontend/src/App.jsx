@@ -11,7 +11,7 @@ import ShopProfile from './components/ShopProfile'
 import Services from './components/Services'
 import Team from './components/Team'
 import { ROLES } from './components/roles'
-import { createShop, getMe, joinShop, login, logout, register, selectShop, leaveShop } from './api'
+import { createShop, getMe, joinShop, login, logout, register, selectShop, leaveShop, ticketApi } from './api'
 
 // each page has its own address (#inventory), so reloading and the back button work
 const PAGES = ['Workflow', 'Inventory', 'Services', 'Reports', 'Shops', 'Account settings']
@@ -111,6 +111,12 @@ export default function App() {
     ask(message, 'Leave shop', () => addShop(() => leaveShop(shop.id)))
   }
 
+  const changeCode = () => ask('Change the join code? The old one stops working right away. Everyone already in the shop stays.', 'Change code',
+    () => run(async () => {
+      await ticketApi(shop.id).changeJoinCode()
+      setUser(await getMe())
+    }))
+
   const setup = (
     <ShopSetup
       error={error}
@@ -162,7 +168,10 @@ export default function App() {
                         {user.shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                       </select>
                     </label>
-                    <p className="join-code">Join code for coworkers: <strong>{shop.joinCode}</strong></p>
+                    <div className="bar">
+                      <p className="join-code">Join code for coworkers: <strong>{shop.joinCode}</strong></p>
+                      {shop.role === 'OWNER' && <button className="btn-small" type="button" disabled={busy} onClick={changeCode}>Change code</button>}
+                    </div>
                     <p>Your role: <strong>{ROLES[shop.role]}</strong></p>
                     <div className="bar">
                       <button aria-expanded={addingShop} onClick={() => { setError(''); setAddingShop(!addingShop) }}>Create or join a shop</button>
@@ -171,7 +180,7 @@ export default function App() {
                   </section>
                   {addingShop && setup}
                   {shop.role === 'OWNER' && <Team key={`team-${shop.id}`} shopId={shop.id} myId={user.id}
-                    onMyRole={async () => setUser(await getMe())} />}
+                    onChanged={async () => setUser(await getMe())} />}
                   <ShopProfile key={`profile-${shop.id}`} shopId={shop.id} />
                   <ColumnManager key={shop.id} shopId={shop.id} onChanged={() => setBoardVersion((v) => v + 1)} />
                 </div>

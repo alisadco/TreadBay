@@ -161,6 +161,7 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .person { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
 .person .summary { flex: 1; min-width: 10rem; }
 .person select { flex: 0 0 8rem; width: auto; }
+.person .btn-danger { margin-left: auto; }
 .service-option { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; padding: .4rem .5rem .4rem .9rem; }
 .service-option + .service-option { border-top: 1px solid var(--line); }
 .service-option b { flex: 1; min-width: 9rem; font-weight: 600; overflow-wrap: anywhere; }

@@ -113,6 +113,76 @@ class RolesIT extends ApiTest {
         assertEquals("TECH", role());
     }
 
+    private String joinCode() throws Exception {
+        for (JsonNode s : read(200, "/api/auth/me").get("shops")) {
+            if (shop.endsWith("/" + s.get("id"))) return s.get("joinCode").stringValue();
+        }
+        return null;
+    }
+
+    @Test
+    void aRemovedPersonLosesTheShopAndCannotComeBackWithTheOldCode() throws Exception {
+        String other = coworker();
+        long otherId = idOf(other);
+        long myId = idOf(email);
+        addTicket(20);
+        as(other, () -> {
+            send(201, "/api/shops", Map.of("name", "Second", "phone", "313-555-0100"));
+            send(204, shop + "/default");
+        });
+        send(204, shop + "/members/" + otherId + "/remove");
+        assertEquals(1, read(200, shop + "/members").size());
+        assertEquals(1, read(200, shop + "/tickets").size());
+        String newCode = joinCode();
+        assertNotEquals(code, newCode);
+        as(other, () -> {
+            read(404, shop + "/tickets");
+            // their own shop is still there, and opens instead
+            var me = read(200, "/api/auth/me");
+            assertEquals(1, me.get("shops").size());
+            assertEquals(me.get("shops").get(0).get("id").asLong(), me.get("defaultShopId").asLong());
+            send(404, "/api/shops/join", Map.of("code", code));
+            send(204, "/api/shops/join", Map.of("code", newCode)); // invited again
+            assertEquals("TECH", role());
+        });
+        send(404, shop + "/members/999999/remove");
+        assertTrue(send(400, shop + "/members/" + myId + "/remove").get("message").stringValue().contains("Leave shop"));
+    }
+
+    @Test
+    void someoneWithNoOtherShopCanBeRemoved() throws Exception {
+        String other = coworker();
+        send(204, shop + "/members/" + idOf(other) + "/remove");
+        as(other, () -> {
+            var me = read(200, "/api/auth/me");
+            assertEquals(0, me.get("shops").size());
+            assertTrue(me.get("defaultShopId").isNull());
+        });
+    }
+
+    @Test
+    void onlyOwnersRemovePeopleAndChangeTheCode() throws Exception {
+        String other = coworker();
+        long otherId = idOf(other);
+        long myId = idOf(email);
+        for (String notOwner : new String[] {"TECH", "MANAGER"}) {
+            setRole(204, otherId, notOwner);
+            as(other, () -> {
+                send(403, shop + "/members/" + myId + "/remove");
+                send(403, shop + "/join-code");
+            });
+        }
+        as(register(), () -> {
+            send(404, shop + "/members/" + myId + "/remove");
+            send(404, shop + "/join-code");
+        });
+        assertEquals(code, joinCode());
+        send(204, shop + "/join-code");
+        assertNotEquals(code, joinCode());
+        assertEquals(2, read(200, shop + "/members").size()); // everyone stays
+        as(register(), () -> send(404, "/api/shops/join", Map.of("code", code)));
+    }
+
     @Test
     void strangersAndBadRolesAreRefused() throws Exception {
         long myId = idOf(email);

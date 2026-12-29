@@ -60,7 +60,7 @@ export async function selectShop(id) {
 
 export async function leaveShop(id) {
   const res = await post(`/api/shops/${id}/leave`)
-  if (!res.ok) throw new Error('Could not leave the shop. Try again.')
+  if (!res.ok) throw await refusal(res, 'Could not leave the shop. Try again.')
 }
 
 let pendingSave = Promise.resolve() // saves run one at a time, in order
@@ -129,6 +129,8 @@ export function ticketApi(shopId) {
     setConsent: (customerId, agreed) => send(`/customers/${customerId}/consent`, { agreed }),
     members: () => read('/members'),
     setRole: (userId, role) => send(`/members/${userId}/role`, { role }),
+    removeMember: (userId) => send(`/members/${userId}/remove`),
+    changeJoinCode: () => send('/join-code'),
     profile: () => read('/profile'),
     saveProfile: (profile) => send('/profile', profile),
     saveTags: (id, tags) => send(`/tickets/${id}/tags`, { tags }),

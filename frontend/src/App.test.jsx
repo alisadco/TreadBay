@@ -114,6 +114,11 @@ it('shows a changed column on the board', async () => {
   await until(() => expect(columns()).toEqual(['Estimate', 'Waiting', 'Working', 'Invoice']))
 })
 
+const openShops = async () => {
+  await signedIn()
+  click(/Shops/)
+}
+
 it('lets an owner choose roles', async () => {
   await signedIn()
   click(/Shops/)
@@ -137,6 +142,48 @@ it('lets an owner choose roles', async () => {
   decide('Give up your owner role?')
   await until(() => expect(screen.queryByText(/^People/)).toBeNull())
   expect(screen.queryByRole('button', { name: /Reports/ })).toBeNull()
+})
+
+it('lets an owner remove someone, which changes the join code', async () => {
+  await openShops()
+  await screen.findByLabelText('Role of Tia')
+  expect(screen.queryByRole('button', { name: 'Remove Sam' })).toBeNull()
+  click('Remove Tia')
+  decide('Remove Tia from this shop?', false)
+  expect(server.sent('/members/2/remove')).toHaveLength(0)
+  server.refuse('POST /members/2/remove', 403, 'Only an owner can do that.')
+  click('Remove Tia')
+  decide('Remove Tia from this shop?')
+  await screen.findByText('Only an owner can do that.')
+  expect(screen.getByLabelText('Role of Tia')).toBeTruthy()
+  server.replies['POST /members/2/remove'] = undefined
+  server.replies['GET /api/auth/me'] = me({ shops: [{ ...me().shops[0], joinCode: 'NEWC2345' }] })
+  click('Remove Tia')
+  decide('Remove Tia from this shop?')
+  await screen.findByText('Tia was removed. The shop has a new join code.')
+  await screen.findByText('NEWC2345')
+  expect(screen.queryByLabelText('Role of Tia')).toBeNull()
+  expect(screen.getByText('People (1)')).toBeTruthy()
+})
+
+it('lets an owner change the join code', async () => {
+  await openShops()
+  click('Change code')
+  decide('Change the join code?', false)
+  expect(server.sent('/join-code')).toHaveLength(0)
+  server.replies['GET /api/auth/me'] = me({ shops: [{ ...me().shops[0], joinCode: 'NEWC2345' }] })
+  click('Change code')
+  decide('Change the join code?')
+  await screen.findByText('NEWC2345')
+  expect(server.sent('/join-code')).toHaveLength(1)
+})
+
+it('explains why the last owner cannot leave', async () => {
+  await openShops()
+  server.refuse('POST /leave', 409, 'A shop needs an owner. Make someone else an owner first.')
+  click('Leave shop')
+  decide('Remove Tires from your account?')
+  await screen.findByText('A shop needs an owner. Make someone else an owner first.')
 })
 
 it.each([['TECH', 'Tech', false], ['MANAGER', 'Manager', true]])('shows a %s what they may use', async (role, name, manages) => {
