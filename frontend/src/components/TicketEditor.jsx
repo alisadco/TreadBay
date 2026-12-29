@@ -6,7 +6,7 @@ import { CustomerSearch, FieldError, SearchField } from './fields'
 import Payments from './Payments'
 import Messages from './Messages'
 import useAutosave from './useAutosave'
-import lineMath, { cleanItems } from './lineMath'
+import lineMath, { cleanItems, isSameService } from './lineMath'
 import printReceipt from './printReceipt'
 import Window, { WindowHead } from './Window'
 import Icon from './Icon'
@@ -15,9 +15,9 @@ import Fitment from './Fitment'
 import Items from './Items'
 import { cents, sum } from './money'
 import describe from './describe'
-import { MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
+import { MAX_QTY, MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
 
-export default function TicketEditor({ ticket, shopName, api, columns, columnId, onMove, onChanged, onProblem, onDelete, onClose }) {
+export default function TicketEditor({ ticket, shopName, api, columns, columnId, canDelete, onMove, onChanged, onProblem, onDelete, onClose }) {
   const [customer, setCustomer] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [chat, setChat] = useState(false)
@@ -56,7 +56,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       setShop(profile)
       setLines(l.map((line) => {
         const { base, ...extra } = JSON.parse(line.extra || '{}')
-        return { ...line, price: base ?? line.price, saved: line.price, extra }
+        const qty = line.qty ?? 1
+        return { ...line, qty, price: cents((base ?? line.price) / qty), saved: line.price, extra } // the price of one
       }))
     }).catch(fail)
   }, [])
@@ -90,7 +91,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       services: next.lines.filter((l) => l.name.trim()).map((l) => {
         const items = cleanItems(itemsOf(l))
         const math = calc(l, items)
-        return { name: l.name, price: math.total, items: JSON.stringify(items), extra: JSON.stringify(math.extra) }
+        return { name: l.name, qty: Number(l.qty), price: math.total, items: JSON.stringify(items), extra: JSON.stringify(math.extra) }
       }),
     })
     setSaveState('All changes saved')
@@ -110,6 +111,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   // how many of each inventory part a list of items uses
   const partsUsed = (items) => items.filter((i) => i.kind === 'part' && i.inventoryId)
     .reduce((used, i) => used.set(i.inventoryId, (used.get(i.inventoryId) ?? 0) + (Number(i.qty) || 0)), new Map())
+  const onTicket = (service) => (lines ?? []).filter((l) => isSameService(l, itemsOf(l), service)).reduce((n, l) => n + (Number(l.qty) || 0), 0)
   // how many times the stock covers a service; Infinity when it uses no parts from stock
   const enoughFor = (service) => Math.min(...[...partsUsed(service.items)].map(([id, qty]) => {
     const part = stock.find((s) => s.id === id)
@@ -120,14 +122,16 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
     .find(({ part, qty }) => part && (part.quantity <= 0 || part.quantity < qty))?.part
 
   function addService(service) {
-    if (lines.length >= MAX_TICKET_SERVICES) return setError(`A ticket can have at most ${MAX_TICKET_SERVICES} services.`)
+    const same = lines.findIndex((l) => isSameService(l, itemsOf(l), service) && Number(l.qty) < MAX_QTY)
+    if (same < 0 && lines.length >= MAX_TICKET_SERVICES) return setError(`A ticket can have at most ${MAX_TICKET_SERVICES} services.`)
     const short = shortOf(service)
     if (short) return setError(`Not enough ${short.name} in stock (${short.quantity} left).`)
     setError('')
     added.current++
     const used = partsUsed(service.items)
     setStock(stock.map((s) => ({ ...s, quantity: s.quantity - (used.get(s.id) ?? 0) })))
-    setLines([...lines, { ...service }])
+    if (same < 0) setLines([...lines, { ...service, qty: 1 }])
+    else setLine(same, 'qty', Number(lines[same].qty) + 1)
   }
 
   // fill in a car automatically only when the customer has exactly one
@@ -150,7 +154,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       printReceipt({
         shop: profile, payments, total, tax,
         parts: cents(maths.reduce((t, m) => t + m.parts, 0)), labor: cents(maths.reduce((t, m) => t + m.labor, 0)), customer, ticketId: ticket.id, car: car ? describe(car) : '',
-        lines: named.map((l, i) => ({ name: l.name, price: maths[i].net, adjust: maths[i].adjust, items: cannedNames.has(l.name.trim()) ? [] : itemsOf(l) })),
+        lines: named.map((l, i) => ({ name: l.name, qty: Number(l.qty), each: Number(l.price), price: maths[i].net, adjust: maths[i].adjust, items: cannedNames.has(l.name.trim()) ? [] : itemsOf(l) })),
       })
     } catch (e) {
       fail(e)
@@ -158,7 +162,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   }
 
   function send() {
-    const text = [`Ticket #${ticket.id}`, ...named.map((l, i) => `${l.name}: $${maths[i].net.toFixed(2)}`), `Tax: $${tax.toFixed(2)}`, `Total: $${total.toFixed(2)}`]
+    const text = [`Ticket #${ticket.id}`, ...named.map((l, i) => `${l.name}${l.qty > 1 ? ` x${l.qty}` : ''}: $${maths[i].net.toFixed(2)}`), `Tax: $${tax.toFixed(2)}`, `Total: $${total.toFixed(2)}`]
     window.location.assign(`mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(`Estimate #${ticket.id}`)}&body=${encodeURIComponent(text.join('\n'))}`)
   }
 
@@ -267,10 +271,10 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
 
       <section className="box">
       <h3>Services ({lines.length})</h3>
-      <ServiceSearch services={catalog} enoughFor={enoughFor} inputRef={serviceSearch} query={serviceQuery} setQuery={setServiceQuery}
+      <ServiceSearch services={catalog} enoughFor={enoughFor} onTicket={onTicket} inputRef={serviceSearch} query={serviceQuery} setQuery={setServiceQuery}
         onAdd={addService}>
         <button className="btn-primary" type="button" disabled={lines.length >= MAX_TICKET_SERVICES} onClick={() => {
-          setLines([...lines, { name: '', price: 0, items: [] }])
+          setLines([...lines, { name: '', qty: 1, price: 0, items: [] }])
           setOpenLines([...openLines, lines.length])
         }}>+ New service</button>
       </ServiceSearch>
@@ -285,7 +289,10 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
           <div key={i} className="service-card">
             <div className="bar">
               <input aria-label="Service name" maxLength={200} value={line.name} aria-invalid={nameless(line) || errors.name ? true : undefined} onChange={(e) => setLine(i, 'name', e.target.value)} />
-              <input aria-label="Price" type="number" min="0" step="0.01" aria-invalid={errors.price ? true : undefined} readOnly={items.length > 0}
+              <input aria-label="Quantity" title="Quantity" type="number" min="1" max={MAX_QTY} step="1" aria-invalid={errors.qty ? true : undefined}
+                value={line.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} />
+              <span aria-hidden="true">×</span>
+              <input aria-label="Price" title="Price of one" type="number" min="0" step="0.01" aria-invalid={errors.price ? true : undefined} readOnly={items.length > 0}
                 value={line.price} onChange={(e) => setLine(i, 'price', e.target.value)} />
               <button className="btn-icon" type="button" aria-label={open ? 'Collapse' : 'Expand'} aria-expanded={open}
                 onClick={() => setOpenLines(open ? openLines.filter((n) => n !== i) : [...openLines, i])}><Icon name={open ? 'close' : 'open'} /></button>
@@ -295,6 +302,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
               }}>×</button>
             </div>
             <FieldError>{nameless(line) ? 'Name this service to save it.' : firstError(errors)}</FieldError>
+            {line.qty > 1 && <small>{line.qty} × ${(Number(line.price) || 0).toFixed(2)} = ${math.extra.base.toFixed(2)}</small>}
             {math.adjust !== 0 && <small>{math.adjust < 0 ? 'Discount' : 'Surcharge'} ${Math.abs(math.adjust).toFixed(2)}, now ${math.net.toFixed(2)}</small>}
             {open && (
               <>
@@ -326,11 +334,11 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
         </section>
         <Payments api={api} ticketId={ticket.id} total={total} beforePay={persist}
           onChange={(paidSum) => { setPaid(paidSum); setError(''); onChanged() }} />
-        <button className="btn-danger" type="button" onClick={() => ask('Delete this ticket?', 'Delete', () => {
+        {canDelete && <button className="btn-danger" type="button" onClick={() => ask('Delete this ticket?', 'Delete', () => {
           autosave.cancel()
           setError('')
           onDelete().catch(fail)
-        })}>Delete ticket</button>
+        })}>Delete ticket</button>}
       </aside>
       </div>
 

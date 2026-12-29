@@ -3,6 +3,7 @@ package com.treadbay.backend.service;
 import com.treadbay.backend.dto.MeResponse;
 import com.treadbay.backend.dto.RegisterRequest;
 import com.treadbay.backend.model.User;
+import com.treadbay.backend.repository.MembershipRepository;
 import com.treadbay.backend.repository.UserRepository;
 import java.security.Principal;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -13,10 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserRepository users;
+    private final MembershipRepository memberships;
     private final PasswordEncoder encoder;
 
-    public AuthService(UserRepository users, PasswordEncoder encoder) {
+    public AuthService(UserRepository users, MembershipRepository memberships, PasswordEncoder encoder) {
         this.users = users;
+        this.memberships = memberships;
         this.encoder = encoder;
     }
 
@@ -34,7 +37,8 @@ public class AuthService {
 
     @Transactional(readOnly = true)
     public MeResponse me(Principal principal) {
-        return users.findByEmail(principal.getName()).map(MeResponse::from)
+        return users.findByEmail(principal.getName())
+            .map(user -> MeResponse.from(user, memberships.findUser(user.getId())))
             .orElseThrow(Errors::unauthorized);
     }
 }

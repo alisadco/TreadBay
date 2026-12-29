@@ -8,7 +8,7 @@ export default {
     car: '2019 Honda Civic EX',
     customerName: 'Sam Carter',
     phone: '313-555-0142',
-    service: 'Mount and balance 4 tires',
+    services: [{ name: 'Mount and balance', qty: 4 }],
     price: 120,
   },
 }
@@ -19,7 +19,7 @@ export const Paid = { args: { paid: 120, tags: [{ name: 'Rush', color: '#c81e1e'
 export const LongText = {
   args: {
     car: '2022 Chevrolet Silverado 2500 HD High Country',
-    service: 'Mount and balance 4 tires, replace valve stems, rotate spare and check alignment',
+    services: [{ name: 'Mount and balance', qty: 4 }, { name: 'Replace valve stems, rotate spare and check alignment', qty: 1 }],
     price: 1249.99,
     phone: '',
   },

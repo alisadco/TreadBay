@@ -11,7 +11,7 @@ const PAGE = 20
 // crypto.randomUUID only exists on https and localhost, so this works on a plain http server too
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 const SAMPLE_TICKETS = [
-  { id: 101, car: 'Blue 2019 Honda Civic EX', customerName: 'Sam Carter', phone: '313-555-0142', service: 'Mount and balance 4 tires', price: 120 },
+  { id: 101, car: 'Blue 2019 Honda Civic EX', customerName: 'Sam Carter', phone: '313-555-0142', services: [{ name: 'Mount and balance', qty: 4 }], price: 120 },
 ]
 
 export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns = [], initialPlacements = [], onChange, onOpen, onTags, matches = () => true }) {

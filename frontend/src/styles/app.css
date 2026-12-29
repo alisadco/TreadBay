@@ -140,6 +140,7 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .service-card { display: flex; flex-direction: column; gap: .6rem; padding: .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
 .service-card:has([aria-expanded='true']) { border-color: var(--line-strong); box-shadow: var(--shadow); }
 .service-card input[aria-label='Service name'] { font-weight: 600; }
+.service-card input[aria-label='Quantity'] { flex: 0 0 4.25rem; min-width: 0; text-align: right; }
 .service-card input[aria-label='Price'] { flex: 0 1 8rem; text-align: right; }
 .service-card .amount { min-width: 6rem; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
 .adjust > select { flex: 0 1 9rem; }
@@ -157,9 +158,13 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .items td.move { white-space: nowrap; }
 .items > select { flex: 1; min-width: 12rem; }
 .service-search .dropdown { flex: 1 1 14rem; }
+.person { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }
+.person .summary { flex: 1; min-width: 10rem; }
+.person select { flex: 0 0 8rem; width: auto; }
 .service-option { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; padding: .4rem .5rem .4rem .9rem; }
 .service-option + .service-option { border-top: 1px solid var(--line); }
 .service-option b { flex: 1; min-width: 9rem; font-weight: 600; overflow-wrap: anywhere; }
+.service-option .service-count { display: inline-block; padding: 0 .45rem; line-height: 1.4; }
 .service-option small { color: var(--muted); }
 .menu .service-option button { justify-content: center; min-width: 4.5rem; color: #fff; font-weight: 600; touch-action: manipulation; }
 .fitment { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
@@ -220,6 +225,10 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
   .window-head > .btn-icon { order: -1; }
   .service-card > .bar:first-child { flex-wrap: nowrap; }
   .service-card > .bar:first-child > input { min-width: 4.5rem; }
+  /* on a ticket the name gets its own line, above the quantity and price */
+  .service-card > .bar:has([aria-label='Quantity']) { flex-wrap: wrap; }
+  .service-card > .bar > input[aria-label='Service name']:has(~ [aria-label='Quantity']) { flex: 1 0 100%; }
+  .service-card > .bar > input[aria-label='Quantity'] ~ input[aria-label='Price'] { flex: 1 1 0; }
   .row > label { min-width: 8rem; }
 }
 

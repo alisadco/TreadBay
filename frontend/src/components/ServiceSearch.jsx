@@ -11,7 +11,7 @@ const availability = (enoughFor) => {
  * Lists the shop's canned services and how many of each the stock covers.
  * Children go beside the search box.
  */
-export default function ServiceSearch({ services, enoughFor, inputRef, query, setQuery, onAdd, children }) {
+export default function ServiceSearch({ services, enoughFor, onTicket, inputRef, query, setQuery, onAdd, children }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
 
@@ -41,9 +41,10 @@ export default function ServiceSearch({ services, enoughFor, inputRef, query, se
           <div className="menu" onMouseDown={(e) => e.preventDefault()}>
             {found.map(({ service }, i) => {
               const count = enoughFor(service)
+              const added = onTicket(service)
               return (
                 <div className="service-option" key={i}>
-                  <b>{service.name}</b>
+                  <b>{service.name}{added > 0 && <> <span className="service-count">x{added}</span></>}</b>
                   <small>{availability(count)}</small>
                   <strong>${service.price.toFixed(2)}</strong>
                   <button className="btn-small btn-primary" type="button" aria-label={`Add ${service.name}`} disabled={count < 1}

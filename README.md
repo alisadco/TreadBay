@@ -2,13 +2,15 @@
 
 A shop management app for tire shops: track each job from estimate to invoice.
 
-> **Status:** In development, for local use. Not ready for real customer or payment data.
+> **Status:** In development, with a test copy running on a home server. Not ready for real customer or payment data.
 
 ## Features so far
 
 **Accounts and shops**
 - Register, log in and log out
 - Create, join, switch and leave shops
+- Owner, manager and tech roles: whoever creates a shop owns it, and anyone who joins with the code starts as a tech
+- Owners see everyone in the shop and set their roles; techs can't see Reports or delete tickets
 - Font size setting
 
 **Ticket board**
@@ -26,18 +28,21 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Customer and vehicle history
 
 **Money**
-- Service lines and totals, with discounts, surcharges and sales tax
+- Service lines with a quantity, and totals, with discounts, surcharges and sales tax
 - Canned services made of parts, labor and misc items
+- Canned service search on a ticket, by name or tire size, with prices and how many the stock covers; the list stays open, and each tap on **Add** raises the quantity by one
 - A4 receipts
-
-**Inventory and vehicles**
-- Stock that follows parts on tickets, min/max levels and a reorder report
-- Tire size search that accepts `2256517`, `225/65R17` or `225 65 17`
-- Canned service search on a ticket, by name or tire size, showing how many the stock covers; it stays open to add several
-- VIN camera scanning and decoding
-- Tire sizes, pressures and wheel torque for a ticket's vehicle, with one-click search for services that use a size
 - Card and cash payment records, including deposits
 - Only fully paid tickets can move to Invoice
+
+**Inventory**
+- Stock that follows parts on tickets, min/max levels and a reorder report
+- Tire size search that accepts `2256517`, `225/65R17` or `225 65 17`
+
+**Vehicle lookup**
+- VIN camera scanning and decoding
+- Tire sizes that fit a ticket's vehicle, from Wheel-Size: factory and optional sizes, rims, pressures, bolt pattern and wheel torque
+- One click on a size finds the canned services that use it
 
 **Reports**
 - Revenue, cost of parts and profit per day, week or month
@@ -62,7 +67,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 
 **Canned services**
 - [x] Services page where each shop sets names, prices and labor (replaces the temporary list)
-- [x] Packages, such as four tires with mounting, balancing and disposal
+- [x] Packages, such as a tire with mounting, balancing and disposal
 
 **Inventory**
 - [ ] Tires by brand, model, size and quantity
@@ -78,7 +83,8 @@ A shop management app for tire shops: track each job from estimate to invoice.
 ## Suggested additions
 
 - [ ] Appointment calendar
-- [ ] Owner, manager and technician roles
+- [x] Owner, manager and technician roles
+- [ ] Remove someone from a shop
 - [ ] Assign a technician to a ticket
 - [ ] Digital inspections with photos, tread depth and tire pressure
 - [ ] Customer signature to approve work
@@ -89,7 +95,9 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - [ ] End-of-day cash drawer report
 - [ ] Accounting export (QuickBooks or CSV)
 - [ ] Activity log of who changed what
-- [ ] Automated tests, backups and secure hosting
+- [x] Automated tests, run by Jenkins before each update
+- [ ] Automatic backups that have been tested by restoring one
+- [ ] Login attempt limits
 - [ ] Protected join codes (approval, rotation and attempt limits)
 
 ## Tech stack
@@ -128,7 +136,43 @@ TWILIO_FROM_NUMBER=+1...
 WHEELSIZE_API_KEY=...
 ```
 
+Without a Wheel-Size key, everything but the tire size lookup works. Wheel-Size limits how many lookups a plan gets per day (its free plan is for testing only), and says each business needs its own subscription.
+
 Open http://localhost:5173 and create an account. For Storybook, run `npm run storybook` in `frontend`.
+
+### Demo data
+
+This needs Python 3. It asks for a login and shows which shop it will fill before it changes anything.
+
+```powershell
+# customers, cars, tires, services and tickets; adds only what is missing
+python demo/add_demo_data.py http://localhost:5173
+
+# replaces ALL inventory and canned services in the shop, and leaves customers, tickets and payments alone
+python demo/add_demo_data.py --replace-stock http://localhost:5173
+```
+
+Leave out the address and it fills the live app instead. The old lists are saved to a file in your home folder before they are replaced. The tires, parts and services are in [demo/catalog.py](demo/catalog.py); prices and stock are made up.
+
+### Tests
+
+```powershell
+# frontend
+cd frontend
+npm test
+npm run lint
+
+# backend; needs Docker
+cd backend
+.\mvnw.cmd verify
+
+# the whole app in a real browser, from the project root
+docker compose -p treadbay-e2e -f compose.e2e.yaml build
+docker compose -p treadbay-e2e -f compose.e2e.yaml run --rm e2e
+docker compose -p treadbay-e2e -f compose.e2e.yaml down -v
+```
+
+## Run it on a server
 
 To run it on a TrueNAS server, tested and updated by Jenkins, see [deploy/README.md](deploy/README.md).
 

@@ -114,6 +114,47 @@ it('shows a changed column on the board', async () => {
   await until(() => expect(columns()).toEqual(['Estimate', 'Waiting', 'Working', 'Invoice']))
 })
 
+it('lets an owner choose roles', async () => {
+  await signedIn()
+  click(/Shops/)
+  fireEvent.change(await screen.findByLabelText('Role of Tia'), { target: { value: 'MANAGER' } })
+  expect(await screen.findByText('Tia is now a manager.')).toBeTruthy()
+  expect(server.sent('/members/2/role')).toEqual([{ role: 'MANAGER' }])
+
+  const mine = () => screen.getByLabelText('Role of Sam')
+  fireEvent.change(mine(), { target: { value: 'TECH' } })
+  decide('Give up your owner role?', false)
+  expect(server.sent('/members/1/role')).toEqual([])
+  server.refuse('POST /members/1/role', 409, 'A shop needs an owner. Make someone else an owner first.')
+  fireEvent.change(mine(), { target: { value: 'TECH' } })
+  decide('Give up your owner role?')
+  expect(await screen.findByText(/A shop needs an owner/)).toBeTruthy()
+  expect(mine().value).toBe('OWNER')
+
+  server.replies['POST /members/1/role'] = undefined
+  server.replies['GET /api/auth/me'] = me({ shops: [{ ...me().shops[0], role: 'TECH' }] })
+  fireEvent.change(mine(), { target: { value: 'TECH' } })
+  decide('Give up your owner role?')
+  await until(() => expect(screen.queryByText(/^People/)).toBeNull())
+  expect(screen.queryByRole('button', { name: /Reports/ })).toBeNull()
+})
+
+it.each([['TECH', 'Tech', false], ['MANAGER', 'Manager', true]])('shows a %s what they may use', async (role, name, manages) => {
+  server.replies['GET /api/auth/me'] = me({ shops: [{ ...me().shops[0], role }] })
+  window.location.hash = 'reports' // typing the address doesn't help
+  render(<App />)
+  if (manages) expect(await screen.findByText('Revenue and profit')).toBeTruthy()
+  else expect(await screen.findByText('+ New ticket')).toBeTruthy()
+  expect(!!screen.queryByRole('button', { name: /Reports/ })).toBe(manages)
+  click(/Shops/)
+  expect(screen.getByText('Your role:', { exact: false }).textContent).toBe(`Your role: ${name}`)
+  expect(screen.queryByText(/^People/)).toBeNull()
+  click('Workflow')
+  fireEvent.click(await screen.findByText('#1', { exact: false }))
+  await screen.findByText(/^Grand total/)
+  expect(!!screen.queryByText('Delete ticket')).toBe(manages)
+})
+
 it('remembers the font size and logs out', async () => {
   await signedIn()
   click(/Account settings/)

@@ -2,6 +2,7 @@ import struct
 import zlib
 
 from selenium.webdriver import Keys
+from selenium.webdriver.common.by import By
 
 
 def red_picture(width, height):
@@ -55,8 +56,13 @@ def test_add_a_tire_twice_from_the_open_list(app):
     app.not_see("no stock needed")
     app.click("Add One Defender")
     app.click("Add One Defender")  # the list is still open
-    app.see("Services (2)", "enough for 7", "Grand total: $300.00")
+    app.see("Services (1)", "One Defender x2", "enough for 7", "2 × $150.00 = $300.00", "Grand total: $300.00")
     app.until(lambda: app.get("/inventory")[0]["quantity"] == 7, "the tires did not leave stock")
+    app.find('//h3[starts-with(., "Services")]').click()  # closes the list
+    app.fill("Quantity", 4)
+    app.until(lambda: app.get("/inventory")[0]["quantity"] == 5, "the new quantity did not leave stock")
+    app.close()
+    app.see("One Defender x4", "$600.00")
 
 
 def test_services(app):
@@ -145,3 +151,26 @@ def test_a_coworker_joins_with_the_code(app):
     app.fill("Join code", code.lower())
     app.click("Join shop")
     app.see("Test Tires", "Shared ticket")
+    app.not_see("Reports")
+    app.open("Shops")
+    app.see("Your role: Tech")
+    app.not_see("People (")
+
+
+def test_an_owner_makes_someone_a_manager(app):
+    owner = app.email
+    code = app.api("GET", "/api/auth/me")["shops"][0]["joinCode"]
+    coworker = app.new_account()
+    app.api("POST", "/api/shops/join", {"code": code})
+    app.log_in(owner)
+    app.reload()
+    app.open("Shops")
+    app.see("People (2)", coworker)
+    people = app.get("/members")
+    nth = next(i for i, p in enumerate(people) if p["email"] == coworker)
+    app.field("Role of Test User", nth).find_element(By.XPATH, './option[.="Manager"]').click()
+    app.see("is now a manager.")
+    app.log_in(coworker)
+    app.reload()
+    app.open("Reports")
+    app.see("No payments were taken in this time.")

@@ -9,6 +9,8 @@ import Inventory from './components/Inventory'
 import Reports from './components/Reports'
 import ShopProfile from './components/ShopProfile'
 import Services from './components/Services'
+import Team from './components/Team'
+import { ROLES } from './components/roles'
 import { createShop, getMe, joinShop, login, logout, register, selectShop, leaveShop } from './api'
 
 // each page has its own address (#inventory), so reloading and the back button work
@@ -95,6 +97,9 @@ export default function App() {
   }
 
   const shop = user.shops.find((s) => s.id === user.defaultShopId)
+  const manages = shop?.role !== 'TECH' // the server checks this too
+  const pages = PAGES.filter((name) => manages || name !== 'Reports')
+  const visible = pages.includes(page) ? page : PAGES[0]
   const logOut = () => run(async () => {
     await logout()
     go('Workflow')
@@ -130,8 +135,8 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand"><Icon name="tire" size={26} /><span>TreadBay</span></div>
         <nav>
-          {PAGES.map((name) => (
-            <button key={name} aria-current={page === name ? 'page' : undefined} onClick={() => go(name)}>
+          {pages.map((name) => (
+            <button key={name} aria-current={visible === name ? 'page' : undefined} onClick={() => go(name)}>
               <Icon name={name} />{name}
             </button>
           ))}
@@ -139,17 +144,17 @@ export default function App() {
         <div className="sidebar-foot"><strong>{shop.name}</strong>{user.fullName}</div>
       </aside>
       <main>
-        {page === 'Workflow' ? (
-          <ShopBoard key={`${shop.id}-${boardVersion}`} shopId={shop.id} shopName={shop.name} />
+        {visible === 'Workflow' ? (
+          <ShopBoard key={`${shop.id}-${boardVersion}`} shopId={shop.id} shopName={shop.name} canDelete={manages} />
         ) : (
           <>
-            <header className="topbar"><h2>{page}</h2></header>
+            <header className="topbar"><h2>{visible}</h2></header>
             {error && !addingShop && <p role="alert">{error}</p>}
             <div className="page">
-              {page === 'Inventory' && <Inventory key={shop.id} shopId={shop.id} />}
-              {page === 'Services' && <Services key={shop.id} shopId={shop.id} />}
-              {page === 'Reports' && <Reports key={shop.id} shopId={shop.id} />}
-              {page === 'Shops' && (
+              {visible === 'Inventory' && <Inventory key={shop.id} shopId={shop.id} />}
+              {visible === 'Services' && <Services key={shop.id} shopId={shop.id} />}
+              {visible === 'Reports' && <Reports key={shop.id} shopId={shop.id} />}
+              {visible === 'Shops' && (
                 <div className="stack narrow">
                   <section className="box">
                     <label>Current shop
@@ -158,17 +163,20 @@ export default function App() {
                       </select>
                     </label>
                     <p className="join-code">Join code for coworkers: <strong>{shop.joinCode}</strong></p>
+                    <p>Your role: <strong>{ROLES[shop.role]}</strong></p>
                     <div className="bar">
                       <button aria-expanded={addingShop} onClick={() => { setError(''); setAddingShop(!addingShop) }}>Create or join a shop</button>
                       <button className="btn-danger" disabled={busy} onClick={leave}>Leave shop</button>
                     </div>
                   </section>
                   {addingShop && setup}
+                  {shop.role === 'OWNER' && <Team key={`team-${shop.id}`} shopId={shop.id} myId={user.id}
+                    onMyRole={async () => setUser(await getMe())} />}
                   <ShopProfile key={`profile-${shop.id}`} shopId={shop.id} />
                   <ColumnManager key={shop.id} shopId={shop.id} onChanged={() => setBoardVersion((v) => v + 1)} />
                 </div>
               )}
-              {page === 'Account settings' && (
+              {visible === 'Account settings' && (
                 <section className="box narrow">
                   <div className="summary"><strong>{user.fullName}</strong><span>{user.email}</span></div>
                   <label>Font size

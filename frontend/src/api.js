@@ -127,6 +127,8 @@ export function ticketApi(shopId) {
     messages: (customerId) => read(`/customers/${customerId}/messages`),
     sendMessage: (customerId, body) => send(`/customers/${customerId}/messages`, { body }),
     setConsent: (customerId, agreed) => send(`/customers/${customerId}/consent`, { agreed }),
+    members: () => read('/members'),
+    setRole: (userId, role) => send(`/members/${userId}/role`, { role }),
     profile: () => read('/profile'),
     saveProfile: (profile) => send('/profile', profile),
     saveTags: (id, tags) => send(`/tickets/${id}/tags`, { tags }),

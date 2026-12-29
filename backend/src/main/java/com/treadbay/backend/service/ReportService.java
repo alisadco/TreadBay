@@ -46,7 +46,7 @@ public class ReportService {
      * tax and part costs, so the payments of a ticket always add up to the whole ticket.
      */
     public List<RevenueRow> revenue(Long shopId, Period by, LocalDate end, ZoneId zone, Principal principal) {
-        access.requireMember(shopId, principal);
+        access.requireManager(shopId, principal);
         LocalDate last = by.startOf(end == null ? LocalDate.now(zone) : end);
         if (last.getYear() < 2000 || last.getYear() > 2100) throw Errors.badRequest();
         LocalDate first = by.move(last, 1 - by.shown);

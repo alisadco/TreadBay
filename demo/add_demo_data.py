@@ -17,6 +17,7 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -214,21 +215,22 @@ def add_customers(app):
     return people
 
 
-def service_line(text, size, stock, profile):
+def service_line(text, count, size, stock, profile):
     """A canned service by name, or tires such as "4 Cooper". The price is worked out the way the ticket screen does it."""
     if text in CANNED:
         name, items = text, build_items(CANNED[text], stock)
     else:
         quantity, brand = text.split(" ", 1)
+        count = int(quantity)
         name = next(n for n in stock if n.startswith(f"{size} {brand}"))
-        items = build_items([("part", name, int(quantity))], stock)
+        items = build_items([("part", name, 1)], stock)
     amount = lambda item: cents(Decimal(str(item["qty"])) * Decimal(str(item["price"])))
-    base = sum(map(amount, items))
-    labor = sum(amount(i) for i in items if i["kind"] == "labor")
+    base = count * sum(map(amount, items))
+    labor = count * sum(amount(i) for i in items if i["kind"] == "labor")
     rate, tax_labor = Decimal(str(profile["taxRate"] or 0)), bool(profile["taxLabor"])
     tax = cents((base if tax_labor else base - labor) * rate / 100)
     extra = {"base": float(base), "kind": "discount", "value": 0, "percent": False, "rate": float(rate), "taxLabor": tax_labor}
-    return {"name": name, "price": base + tax, "items": json.dumps(items), "extra": json.dumps(extra)}
+    return {"name": name, "qty": count, "price": base + tax, "items": json.dumps(items), "extra": json.dumps(extra)}
 
 
 def add_tickets(app, people, stock):
@@ -244,7 +246,7 @@ def add_tickets(app, people, stock):
         ticket = next(iter(app.get(f"/tickets?customerId={customer}&vehicleId={car}")), None)
         if ticket and any(p["ticketId"] == ticket["id"] for p in board["placements"]):
             continue
-        lines = [service_line(text, size, stock, profile) for text in services]
+        lines = [service_line(text, count, size, stock, profile) for text, count in Counter(services).items()]
         total = sum(line["price"] for line in lines)
         if ticket:
             ticket_id, already = ticket["id"], Decimal(str(ticket["paid"]))

@@ -3,12 +3,17 @@ package com.treadbay.backend.service;
 
 import com.treadbay.backend.dto.CreateShopRequest;
 import com.treadbay.backend.dto.JoinShopRequest;
+import com.treadbay.backend.dto.MemberDto;
+import com.treadbay.backend.model.Membership;
+import com.treadbay.backend.model.Role;
 import com.treadbay.backend.model.Shop;
 import com.treadbay.backend.model.User;
+import com.treadbay.backend.repository.MembershipRepository;
 import com.treadbay.backend.repository.ShopRepository;
 import com.treadbay.backend.repository.UserRepository;
 import java.security.Principal;
 import java.security.SecureRandom;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,10 +27,14 @@ public class ShopService {
 
     private final ShopRepository shops;
     private final UserRepository users;
+    private final MembershipRepository memberships;
+    private final ShopAccess access;
 
-    public ShopService(ShopRepository shops, UserRepository users) {
+    public ShopService(ShopRepository shops, UserRepository users, MembershipRepository memberships, ShopAccess access) {
         this.shops = shops;
         this.users = users;
+        this.memberships = memberships;
+        this.access = access;
     }
 
     @Transactional
@@ -40,7 +49,7 @@ public class ShopService {
 
         Shop savedShop = shops.save(shop);
 
-        addMember(principal, savedShop);
+        addMember(principal, savedShop, Role.OWNER);
         return savedShop.getId();
     }
 
@@ -53,48 +62,65 @@ public class ShopService {
             request.code().trim().toUpperCase()
         ).orElseThrow(Errors::notFound);
 
-        addMember(principal, shop);
+        // whoever comes back to a shop that everyone left is its owner again; anyone else starts as a tech
+        addMember(principal, shop, memberships.findShopLocked(shop.getId()).isEmpty() ? Role.OWNER : Role.TECH);
     }
 
     @Transactional
     public void selectDefaultShop(Long id, Principal principal) {
-        User user = getUser(principal);
-
-        Shop shop = findShop(user, id);
-
-        user.setDefaultShop(shop);
+        access.requireMember(id, principal);
+        getUser(principal).setDefaultShop(shops.getReferenceById(id));
     }
 
     @Transactional
     public void leaveShop(Long id, Principal principal) {
         User user = getUser(principal);
+        List<Membership> everyone = memberships.findShopLocked(id);
+        Membership mine = find(everyone, user);
+        if (everyone.size() > 1) requireAnotherOwner(everyone, mine);
+        memberships.delete(mine);
 
-        Shop shop = findShop(user, id);
-
-        user.getShops().remove(shop);
-
-        if (user.getDefaultShop() != null
-            && user.getDefaultShop().getId().equals(id)) {
-
-            user.setDefaultShop(
-                user.getShops().stream().findFirst().orElse(null)
-            );
+        if (user.getDefaultShop() != null && user.getDefaultShop().getId().equals(id)) {
+            user.setDefaultShop(memberships.findUser(user.getId()).stream()
+                .map(Membership::getShop).filter(shop -> !shop.getId().equals(id)).findFirst().orElse(null));
         }
     }
 
-    private void addMember(Principal principal, Shop shop) {
-        User user = getUser(principal);
-
-        user.getShops().add(shop);
-        user.setDefaultShop(shop);
+    @Transactional(readOnly = true)
+    public List<MemberDto> members(Long id, Principal principal) {
+        access.requireOwner(id, principal);
+        return memberships.findShop(id).stream().map(MemberDto::from).toList();
     }
 
-    // only finds shops the user belongs to
-    private Shop findShop(User user, Long id) {
-        return user.getShops().stream()
-            .filter(s -> s.getId().equals(id))
-            .findFirst()
-            .orElseThrow(Errors::notFound);
+    @Transactional
+    public void setRole(Long id, Long userId, Role role, Principal principal) {
+        // locked before checking, in case another owner is changing this person's role right now
+        List<Membership> everyone = memberships.findShopLocked(id);
+        access.requireOwner(id, principal);
+        Membership member = find(everyone, users.findById(userId).orElseThrow(Errors::notFound));
+        if (role != Role.OWNER) requireAnotherOwner(everyone, member);
+        member.setRole(role);
+    }
+
+    // a shop always keeps an owner, or nobody could choose roles any more
+    private void requireAnotherOwner(List<Membership> everyone, Membership leaving) {
+        if (leaving.getRole() == Role.OWNER
+                && everyone.stream().noneMatch(m -> m != leaving && m.getRole() == Role.OWNER)) {
+            throw Errors.conflict("A shop needs an owner. Make someone else an owner first.");
+        }
+    }
+
+    private Membership find(List<Membership> everyone, User user) {
+        return everyone.stream().filter(m -> m.isFor(user)).findFirst().orElseThrow(Errors::notFound);
+    }
+
+    // joining again keeps the role someone already has
+    private void addMember(Principal principal, Shop shop, Role role) {
+        User user = getUser(principal);
+        if (memberships.findRole(shop.getId(), user.getEmail()).isEmpty()) {
+            memberships.save(new Membership(user, shop, role));
+        }
+        user.setDefaultShop(shop);
     }
 
     private User getUser(Principal principal) {

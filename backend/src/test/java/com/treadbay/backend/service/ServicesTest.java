@@ -10,11 +10,14 @@ import com.treadbay.backend.dto.InventoryItemDto;
 import com.treadbay.backend.dto.MessageRequest;
 import com.treadbay.backend.model.CannedService;
 import com.treadbay.backend.model.Customer;
+import com.treadbay.backend.model.Membership;
 import com.treadbay.backend.model.Message;
+import com.treadbay.backend.model.Role;
 import com.treadbay.backend.model.Shop;
 import com.treadbay.backend.model.User;
 import com.treadbay.backend.repository.CustomerRepository;
 import com.treadbay.backend.repository.InventoryRepository;
+import com.treadbay.backend.repository.MembershipRepository;
 import com.treadbay.backend.repository.MessageRepository;
 import com.treadbay.backend.repository.ShopRepository;
 import com.treadbay.backend.repository.UserRepository;
@@ -153,15 +156,18 @@ class ServicesTest {
 
     @Test
     void leavingAShopWorksWithoutADefaultShop() {
+        User user = mock(User.class);
+        when(user.getId()).thenReturn(5L);
         Shop shop = mock(Shop.class);
         when(shop.getId()).thenReturn(1L);
-        User user = new User();
-        user.getShops().add(shop);
         UserRepository users = mock(UserRepository.class);
         when(users.findByEmail("a@b.com")).thenReturn(Optional.of(user));
-        new ShopService(mock(ShopRepository.class), users).leaveShop(1L, principal);
-        assertTrue(user.getShops().isEmpty());
-        assertNull(user.getDefaultShop());
+        MembershipRepository memberships = mock(MembershipRepository.class);
+        Membership mine = new Membership(user, shop, Role.OWNER);
+        when(memberships.findShopLocked(1L)).thenReturn(List.of(mine));
+        new ShopService(mock(ShopRepository.class), users, memberships, access).leaveShop(1L, principal);
+        verify(memberships).delete(mine);
+        verify(user, never()).setDefaultShop(any());
     }
 
     @Test

@@ -35,7 +35,7 @@ class ValidationTest {
     }
 
     private static ServiceLineDto line(String items, String extra) {
-        return new ServiceLineDto("Tires", ONE, items, extra);
+        return new ServiceLineDto("Tires", ONE, items, extra, null);
     }
 
     @ParameterizedTest

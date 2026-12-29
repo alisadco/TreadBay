@@ -3,10 +3,13 @@ package com.treadbay.backend.controller;
 
 import com.treadbay.backend.dto.CreateShopRequest;
 import com.treadbay.backend.dto.JoinShopRequest;
+import com.treadbay.backend.dto.MemberDto;
+import com.treadbay.backend.dto.RoleRequest;
 import com.treadbay.backend.service.ShopService;
 
 import jakarta.validation.Valid;
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -55,5 +58,21 @@ public class ShopController {
         Principal principal
     ) {
         shopService.leaveShop(id, principal);
+    }
+
+    @GetMapping("/{id}/members")
+    public List<MemberDto> members(@PathVariable Long id, Principal principal) {
+        return shopService.members(id, principal);
+    }
+
+    @PostMapping("/{id}/members/{userId}/role")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void setRole(
+        @PathVariable Long id,
+        @PathVariable Long userId,
+        @Valid @RequestBody RoleRequest request,
+        Principal principal
+    ) {
+        shopService.setRole(id, userId, request.role(), principal);
     }
 }

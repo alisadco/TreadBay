@@ -73,7 +73,12 @@ describe('services', () => {
     expect(button().disabled).toBe(true)
     expect(box.value).toBe('2256517')
     expect(total()).toBe('Grand total: $820.00')
-    await until(() => expect(lastSave()?.services).toHaveLength(3))
+    expect(button().parentElement.textContent).toContain('Four tires x2')
+    expect(screen.getByText('2 × $400.00 = $800.00')).toBeTruthy()
+    // one line for both, with the price of both
+    await until(() => expect(lastSave()?.services[1]).toMatchObject({ name: 'Four tires', qty: 2, price: 800 }))
+    expect(lastSave().services).toHaveLength(2)
+    expect(JSON.parse(lastSave().services[1].extra).base).toBe(800)
     fireEvent.pointerDown(button())
     fireEvent.blur(box) // as on phones, where a tap can take the focus away
     expect(button()).toBeTruthy()
@@ -100,6 +105,27 @@ describe('services', () => {
     server.replies['GET /inventory'] = [{ ...tire, quantity: 4 }]
     answerSave()
     expect(await screen.findByText('All changes saved')).toBeTruthy()
+  })
+
+  it('changes the quantity of a saved line, with tax and a discount', async () => {
+    server.replies['GET /profile'].taxRate = 10
+    server.replies['GET /tickets/1/services'] = [
+      { name: 'Patch', qty: 3, price: 99, items: '[]', extra: '{"base":90,"rate":10}' },
+      { name: 'Flat repair', qty: 2, price: 66, items: '[{"name":"Patch","kind":"misc","price":30,"qty":1}]', extra: '{"base":60,"rate":10}' },
+    ]
+    await openTicket()
+    expect(screen.getAllByLabelText('Price').map((e) => e.value)).toEqual(['30', '30']) // the price of one
+    expect(total()).toBe('Grand total: $165.00')
+    const quantity = screen.getAllByLabelText('Quantity')[0]
+    fireEvent.change(quantity, { target: { value: '' } })
+    expect(screen.getByText('Quantity is required.')).toBeTruthy()
+    fireEvent.change(quantity, { target: { value: '100' } })
+    expect(screen.getByText('Quantity must be 99 or less.')).toBeTruthy()
+    fireEvent.change(quantity, { target: { value: '4' } })
+    expect(total()).toBe('Grand total: $198.00')
+    // Add finds the saved line, even though the database wrote its items in another order
+    fireEvent.click(await findService('flat'))
+    await until(() => expect(lastSave()?.services.map((s) => [s.qty, s.price])).toEqual([[4, 132], [3, 99]]))
   })
 
   it('stops at 30 services', async () => {
@@ -298,6 +324,20 @@ describe('payments', () => {
 })
 
 describe('the rest of the ticket', () => {
+  it('prints a quantity on one line', async () => {
+    server.replies['GET /tickets/1/services'] = [
+      { name: 'Flat repair', qty: 4, price: 120, items: '[{"kind":"misc","name":"Hidden patch","qty":1,"price":30}]', extra: '{"base":120}' },
+      { name: 'Own job', qty: 2, price: 300, items: '[{"kind":"labor","name":"Work","qty":0.5,"price":300}]', extra: '{"base":300}' },
+    ]
+    await openTicket()
+    click('Print')
+    await until(() => expect(printHtml).toHaveBeenCalled())
+    const page = printHtml.mock.calls[0][0]
+    expect(page).toContain('<td>Flat repair</td><td>4</td><td>$30.00</td><td>$120.00</td>')
+    expect(page).toContain('<td>1 hr</td><td>$300.00</td><td>$300.00</td>') // the hours of both
+    expect(page).toContain('<td>Labor</td><td>$300.00</td>')
+  })
+
   it('prints a receipt', async () => {
     server.replies['GET /tickets/1/services'] = [
       { ...rotate, price: 380, items: '[{"kind":"part","name":"Tire <x>","qty":4,"price":100}]', extra: '{"base":400,"kind":"discount","value":20}' },

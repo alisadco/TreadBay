@@ -69,6 +69,33 @@ class ReportsIT extends ApiTest {
     }
 
     @Test
+    void aQuantityCountsThePartsOfEachOne() throws Exception {
+        long tire = addTire(50);
+        long ticket = addTicket();
+        var line = new HashMap<>(tires(tire, 1, 440, "{\"base\":400,\"rate\":10}"));
+        for (int bad : new int[] {0, 100}) {
+            line.put("qty", bad);
+            send(400, shop + "/tickets/" + ticket, ticket(null, null, line));
+        }
+        line.put("qty", 4);
+        send(200, shop + "/tickets/" + ticket, ticket(null, null, line, line("Rotate", 20)));
+        assertEquals(6, read(200, shop + "/inventory").get(0).get("quantity").asInt());
+        var services = read(200, shop + "/tickets/" + ticket + "/services");
+        assertEquals(4, services.get(0).get("qty").asInt());
+        assertEquals(1, services.get(1).get("qty").asInt()); // when left out
+        var saved = read(200, shop + "/tickets").get(0);
+        assertEquals("Tires x4, Rotate", saved.get("service").stringValue());
+        assertEquals(4, saved.get("services").get(0).get("qty").asInt());
+        assertEquals(460, saved.get("price").asInt());
+        payAt("2026-03-02T12:00:00Z", ticket, 460);
+        check(row(report("by=DAY&end=2026-03-10"), "2026-03-02"), 1, 420, 40, 200, 220);
+
+        line.put("qty", 2); // two tires go back
+        send(200, shop + "/tickets/" + ticket, ticket(null, null, line));
+        assertEquals(8, read(200, shop + "/inventory").get(0).get("quantity").asInt());
+    }
+
+    @Test
     void countsSurchargesAndLosses() throws Exception {
         long tire = addTire(150);
         long ticket = addTicket();

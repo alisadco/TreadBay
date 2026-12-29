@@ -7,7 +7,7 @@ import { click, decide, server, ticket, type, until, startFakeServer } from '../
 
 startFakeServer()
 
-const other = { ...ticket, id: 2, customerName: 'Bob', service: 'Patch, Patch', price: 50, paid: 50, car: '', phone: null, plate: null }
+const other = { ...ticket, id: 2, customerName: 'Bob', service: 'Patch, Patch', services: [{ name: 'Patch', qty: 1 }, { name: 'Patch', qty: 1 }], price: 50, paid: 50, car: '', phone: null, plate: null }
 const drag = (id) => ({ dataTransfer: { getData: () => String(id), setData: vi.fn() } })
 const column = (name) => screen.getByRole('region', { name })
 const cards = (name) => within(column(name)).queryAllByText(/^#\d/).map((c) => c.textContent)
@@ -121,7 +121,7 @@ describe('the board', () => {
   })
 
   it('summarizes a ticket on its card', () => {
-    showBoard({ tickets: [{ ...ticket, paid: 5 }, other, { ...ticket, id: 3, customerName: null, service: null, price: null }] })
+    showBoard({ tickets: [{ ...ticket, paid: 5 }, other, { ...ticket, id: 3, customerName: null, service: null, services: [], price: null }] })
     expect(screen.getByText('Deposit $5.00')).toBeTruthy()
     expect(screen.getByText('Paid')).toBeTruthy()
     expect(screen.getByText('x2').closest('p').title).toBe('Patch x2')

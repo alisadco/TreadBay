@@ -20,6 +20,10 @@ final class Errors {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED);
     }
 
+    static ResponseStatusException forbidden(String message) {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+    }
+
     static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }

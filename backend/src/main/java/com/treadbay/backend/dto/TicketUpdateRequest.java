@@ -27,6 +27,6 @@ public record TicketUpdateRequest(
     }
 
     public String serviceNames() {
-        return String.join(", ", services.stream().map(ServiceLineDto::name).toList());
+        return String.join(", ", services.stream().map(ServiceLineDto::describe).toList());
     }
 }

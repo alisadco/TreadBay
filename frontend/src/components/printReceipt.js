@@ -6,8 +6,9 @@ const KINDS = { part: 'Part', labor: 'Labor', misc: 'Misc' }
 export default function printReceipt({ shop, ticketId, customer, car, lines, total, tax, parts, labor, payments }) {
   const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0)
   // one shaded heading per service, with its parts and labor under it
-  const services = lines.map((line) => `<tbody><tr class="group"><td colspan="3">${escape(line.name)}</td><td>${money(line.price)}</td></tr>`
-    + line.items.map((i) => `<tr class="item"><td>${escape(i.name)} <small>${KINDS[i.kind]}</small></td><td>${escape(Math.round(i.qty * 100) / 100)}${i.kind === 'labor' ? ' hr' : ''}</td><td>${money(i.price)}</td><td>${money(i.qty * i.price)}</td></tr>`).join('')
+  const services = lines.map((line) => `<tbody><tr class="group">${line.qty > 1
+    ? `<td>${escape(line.name)}</td><td>${line.qty}</td><td>${money(line.each)}</td>` : `<td colspan="3">${escape(line.name)}</td>`}<td>${money(line.price)}</td></tr>`
+    + line.items.map((i) => ({ ...i, qty: i.qty * line.qty })).map((i) => `<tr class="item"><td>${escape(i.name)} <small>${KINDS[i.kind]}</small></td><td>${escape(Math.round(i.qty * 100) / 100)}${i.kind === 'labor' ? ' hr' : ''}</td><td>${money(i.price)}</td><td>${money(i.qty * i.price)}</td></tr>`).join('')
     + (line.adjust ? `<tr class="item"><td>Includes ${line.adjust < 0 ? 'discount' : 'surcharge'}</td><td></td><td></td><td>${line.adjust < 0 ? '-' : '+'}${money(Math.abs(line.adjust))}</td></tr>` : '')
     + '</tbody>').join('')
   printHtml(`<!doctype html><meta charset="utf-8"><title>Receipt ${ticketId}</title>

@@ -131,8 +131,11 @@ export const itemErrors = check({
   price: ['Price', number({})],
 })
 
-export function serviceErrors({ name, price, items, extra }) {
-  const errors = check({ name: ['Service name', atMost(200)], price: ['Price', money] })({ name, price })
+export const MAX_QTY = 99 // of one service on a ticket
+
+export function serviceErrors({ name, price, items, extra, qty = 1 }) {
+  const errors = check({ name: ['Service name', atMost(200)], price: ['Price', money],
+    qty: ['Quantity', required, number({ min: 1, max: MAX_QTY, decimals: 0 })] })({ name, price, qty })
   const bad = items.map(itemErrors).map(firstError).find(Boolean)
   if (bad) errors.items = bad
   const adjustment = number({})(extra?.value)

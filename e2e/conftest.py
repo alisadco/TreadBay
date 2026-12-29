@@ -192,8 +192,13 @@ class App:
         email = f"{uuid.uuid4().hex[:10]}@example.com"
         self.driver.delete_all_cookies()
         self.api("POST", "/api/auth/register", {"fullName": "Test User", "email": email, "password": PASSWORD})
-        self.api("POST", "/api/auth/login", {"email": email, "password": PASSWORD}, form=True)
+        self.log_in(email)
         return email
+
+    def log_in(self, email):
+        self.driver.delete_all_cookies()
+        self.api("POST", "/api/auth/login", {"email": email, "password": PASSWORD}, form=True)
+        self.email = email
 
     def new_shop(self, name="Test Tires"):
         self.shop = self.api("POST", "/api/shops", {"name": name, "phone": "313-555-0100"})["id"]

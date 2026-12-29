@@ -6,19 +6,17 @@ const CAR_COLORS = {
   Green: '#15803d', Brown: '#6f4e37', Tan: '#d2b48c', Yellow: '#f5c400', Orange: '#ea580c',
 }
 
-// "Flat repair, Flat repair" becomes "Flat repair x2"
-function groupServices(service) {
+// the same service on two lines is shown once, with both quantities
+function groupServices(services) {
   const counts = new Map()
-  for (const name of (service || '').split(', ').filter(Boolean)) {
-    counts.set(name, (counts.get(name) || 0) + 1)
-  }
+  for (const { name, qty } of services) counts.set(name, (counts.get(name) || 0) + qty)
   return [...counts]
 }
 
-export default function TicketCard({ id, car, customerName, phone, service, price, plate, tags = [], paid = 0, onTags }) {
+export default function TicketCard({ id, car, customerName, phone, services: lines = [], price, plate, tags = [], paid = 0, onTags }) {
   const paint = CAR_COLORS[car?.split(' ')[0]]
 
-  const services = groupServices(service)
+  const services = groupServices(lines)
 
   return (
     <article className="ticket">

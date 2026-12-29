@@ -6,7 +6,7 @@ import { getBoard, getTickets, saveBoard, ticketApi } from '../api'
 import Window from './Window'
 import Icon from './Icon'
 
-export default function ShopBoard({ shopId, shopName }) {
+export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [query, setQuery] = useState('')
   const [board, setBoard] = useState(null)
   const [tickets, setTickets] = useState([])
@@ -97,7 +97,7 @@ export default function ShopBoard({ shopId, shopName }) {
       {error && <p role="alert">{error}</p>}
       {open && (
         <Window wide key={open.id} onClose={closeTicket}>
-        <TicketEditor ticket={open} shopName={shopName}
+        <TicketEditor ticket={open} shopName={shopName} canDelete={canDelete}
           columns={[{ id: 'estimate', name: 'Estimate' }, ...board.columns, { id: 'invoice', name: 'Invoice' }]}
           columnId={board.placements.find((p) => p.ticketId === open.id)?.columnId ?? 'estimate'}
           onMove={(columnId) => moveTicket(open.id, columnId)} api={api} onDelete={remove} onChanged={refresh}

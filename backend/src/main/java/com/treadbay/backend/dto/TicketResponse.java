@@ -10,7 +10,10 @@ import java.util.List;
 
 public record TicketResponse(Long id, Long customerId, Long vehicleId, String car, String customerName,
     String phone, String service, BigDecimal price, String plate, Integer odoIn, Integer odoOut, String date,
-    List<TagDto> tags, BigDecimal paid) {
+    List<TagDto> tags, BigDecimal paid, List<ServiceCount> services) {
+
+    public record ServiceCount(String name, int qty) {}
+
     public static TicketResponse from(Ticket t) {
         Customer customer = t.getCustomer();
         Vehicle vehicle = t.getVehicle();
@@ -24,6 +27,7 @@ public record TicketResponse(Long id, Long customerId, Long vehicleId, String ca
             vehicle == null ? null : vehicle.fullPlate(),
             t.getOdoIn(), t.getOdoOut(),
             LocalDate.ofInstant(t.getCreatedAt(), ZoneId.systemDefault()).toString(),
-            t.getTags().stream().map(TagDto::from).toList(), t.paid());
+            t.getTags().stream().map(TagDto::from).toList(), t.paid(),
+            t.getServices().stream().map(line -> new ServiceCount(line.name(), line.qty())).toList());
     }
 }
