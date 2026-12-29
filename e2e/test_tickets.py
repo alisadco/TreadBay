@@ -116,8 +116,10 @@ def test_pay_a_deposit_then_the_rest_and_invoice(app):
     app.close()
     app.until(lambda: app.cards("Invoice") == [f"#{ticket}"], "the ticket did not move")
     app.see("Paid")
+    # the card moves before the server has it, and reloading sooner would cancel the save
+    app.until(lambda: {"ticketId": ticket, "columnId": "invoice"} in app.get("/board")["placements"], "the move was not saved")
     app.reload()
-    app.until(lambda: app.cards("Invoice") == [f"#{ticket}"], "the move was not saved")
+    app.until(lambda: app.cards("Invoice") == [f"#{ticket}"], "the move did not last")
 
 
 def test_remove_a_payment(app):
