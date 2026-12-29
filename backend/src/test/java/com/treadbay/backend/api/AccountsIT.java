@@ -31,6 +31,29 @@ class AccountsIT extends ApiTest {
     }
 
     @Test
+    void wrongPasswordsHaveALimit() throws Exception {
+        for (int i = 0; i < 4; i++) logIn(email, "wrong-password", 401);
+        logIn(email, "password123", 204); // starts over
+        for (int i = 0; i < 5; i++) logIn(email, "wrong-password", 401);
+        logIn(email, "password123", 429);
+        logIn(" " + email.toUpperCase(), "password123", 429);
+        logIn(register(), "password123", 204);
+        String body = mvc.perform(formLogin("/api/auth/login").userParameter("email").user(email).password("x"))
+            .andReturn().getResponse().getContentAsString();
+        assertEquals("Too many tries. Try again in 15 minutes.", JSON.readTree(body).get("message").stringValue());
+    }
+
+    @Test
+    void withoutAnAdminNoCodeIsNeededAndNobodyIsAdmin() throws Exception {
+        var me = read(200, "/api/auth/me");
+        assertFalse(me.get("needsCode").booleanValue());
+        assertEquals("PERMANENT", me.get("shops").get(0).get("access").stringValue());
+        adminSite = "yes";
+        read(404, "/api/admin/login");
+        read(404, "/api/admin/shops");
+    }
+
+    @Test
     void anEmailCanOnlyRegisterOnce() throws Exception {
         var again = Map.of("email", email.toUpperCase(), "password", "password123", "fullName", "Sam");
         assertEquals("That email already has an account.",

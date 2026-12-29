@@ -165,7 +165,8 @@ class ServicesTest {
         MembershipRepository memberships = mock(MembershipRepository.class);
         Membership mine = new Membership(user, shop, Role.OWNER);
         when(memberships.findShopLocked(1L)).thenReturn(List.of(mine));
-        new ShopService(mock(ShopRepository.class), users, memberships, access).leaveShop(1L, principal);
+        new ShopService(mock(ShopRepository.class), users, memberships, access,
+            mock(RegistrationService.class), new Attempts()).leaveShop(1L, principal);
         verify(memberships).delete(mine);
         verify(user, never()).setDefaultShop(any());
     }

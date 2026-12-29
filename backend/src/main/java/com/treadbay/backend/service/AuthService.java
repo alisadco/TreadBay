@@ -16,11 +16,14 @@ public class AuthService {
     private final UserRepository users;
     private final MembershipRepository memberships;
     private final PasswordEncoder encoder;
+    private final RegistrationService registration;
 
-    public AuthService(UserRepository users, MembershipRepository memberships, PasswordEncoder encoder) {
+    public AuthService(UserRepository users, MembershipRepository memberships, PasswordEncoder encoder,
+            RegistrationService registration) {
         this.users = users;
         this.memberships = memberships;
         this.encoder = encoder;
+        this.registration = registration;
     }
 
     public void register(RegisterRequest request) {
@@ -38,7 +41,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public MeResponse me(Principal principal) {
         return users.findByEmail(principal.getName())
-            .map(user -> MeResponse.from(user, memberships.findUser(user.getId())))
+            .map(user -> MeResponse.from(user, memberships.findUser(user.getId()), registration.codesNeeded()))
             .orElseThrow(Errors::unauthorized);
     }
 }

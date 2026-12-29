@@ -8,10 +8,18 @@ A shop management app for tire shops: track each job from estimate to invoice.
 
 **Accounts and shops**
 - Register, log in and log out
+- Reset a forgotten password with a link by email, or one the site admin makes
 - Create, join, switch and leave shops
 - Owner, manager and tech roles: whoever creates a shop owns it, and anyone who joins with the code starts as a tech
 - Owners see everyone in the shop, set their roles, remove people and change the join code (removing someone changes it too); techs can't see Reports or delete tickets
 - Font size setting
+
+**Selling it to other shops**
+- An admin page that only opens on the server's own network, for one account, with a code from an authenticator app
+- Registration codes that give a trial, access until a date, or permanent access; each opens one shop or renews one
+- When a shop's access ends it keeps working with a notice on the screen, until the admin turns it off
+- Every shop with its owners, access and last use, plus private notes and a record of access changes
+- Limits on wrong passwords and wrong codes
 
 **Ticket board**
 - Custom columns, plus built-in Estimate and Invoice
@@ -102,8 +110,10 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - [ ] Activity log of who changed what
 - [x] Automated tests, run by Jenkins before each update
 - [ ] Automatic backups that have been tested by restoring one
-- [ ] Login attempt limits
-- [ ] Protected join codes (approval and attempt limits; owners can already change the code)
+- [x] Login attempt limits
+- [ ] Approval for people who join with the code (attempts are limited, and owners can change the code)
+- [ ] Online payment for subscriptions
+- [x] Password reset
 
 ## Tech stack
 
@@ -142,6 +152,8 @@ WHEELSIZE_API_KEY=...
 ```
 
 Without a Wheel-Size key, everything but the tire size lookup works. Wheel-Size limits how many lookups a plan gets per day (its free plan is for testing only), and says each business needs its own subscription.
+
+To try the admin page, also add `ADMIN_EMAIL=` with your account's email and open http://localhost:5173/admin. New shops then need a registration code.
 
 Open http://localhost:5173 and create an account. For Storybook, run `npm run storybook` in `frontend`.
 

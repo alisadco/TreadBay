@@ -5,11 +5,12 @@ import com.treadbay.backend.model.Shop;
 import com.treadbay.backend.model.User;
 import java.util.List;
 
-public record MeResponse(Long id, String email, String fullName, Long defaultShopId, List<ShopResponse> shops) {
-    public static MeResponse from(User user, List<Membership> memberships) {
+/** needsCode is whether creating a shop takes a registration code. */
+public record MeResponse(Long id, String email, String fullName, Long defaultShopId, List<ShopResponse> shops, boolean needsCode) {
+    public static MeResponse from(User user, List<Membership> memberships, boolean needsCode) {
         Shop defaultShop = user.getDefaultShop();
         return new MeResponse(user.getId(), user.getEmail(), user.getFullName(),
             defaultShop == null ? null : defaultShop.getId(),
-            memberships.stream().map(ShopResponse::from).toList());
+            memberships.stream().map(ShopResponse::from).toList(), needsCode);
     }
 }

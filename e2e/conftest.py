@@ -1,8 +1,15 @@
+import base64
+import hashlib
+import hmac
 import json
 import os
+import struct
 import time
 import uuid
-from urllib.request import urlopen
+from http.cookiejar import CookieJar
+from urllib.error import HTTPError
+from urllib.parse import unquote, urlencode
+from urllib.request import HTTPCookieProcessor, Request, build_opener, urlopen
 
 import pytest
 from selenium import webdriver
@@ -18,6 +25,8 @@ from selenium.webdriver.support.ui import WebDriverWait
 BASE = os.getenv("BASE_URL", "http://web")
 GRID = os.getenv("SELENIUM_URL", "http://browser:4444/wd/hub")
 PASSWORD = "password123"
+ADMIN_BASE = os.getenv("ADMIN_URL", "http://web:81")
+ADMIN_EMAIL = "admin@example.com"  # the same as in compose.e2e.yaml
 
 # calls the server the way the app does, as whoever is logged in
 API = """
@@ -45,11 +54,46 @@ document.addEventListener('load', ({ target }) => {
 """
 
 
+class SiteAdmin:
+    """The admin's side without the screens, to hand out codes."""
+
+    def __init__(self):
+        self.cookies = CookieJar()
+        self.opener = build_opener(HTTPCookieProcessor(self.cookies))
+        try:
+            self.send("/api/auth/register", {"fullName": "Admin", "email": ADMIN_EMAIL, "password": PASSWORD})
+        except HTTPError as e:
+            assert e.code == 409  # from an earlier run
+        self.send("/api/auth/login", urlencode({"email": ADMIN_EMAIL, "password": PASSWORD}))
+        self.key = json.load(self.opener.open(ADMIN_BASE + "/api/admin/login"))["setupKey"]
+        assert self.key, "the admin's phone is already set up; start with an empty database (down -v)"
+        self.send("/api/admin/login", {"code": self.phone_code()})
+
+    def phone_code(self, ahead=0):
+        """What the authenticator app shows. The server takes a code once, and up to one step ahead."""
+        digest = hmac.new(base64.b32decode(self.key), struct.pack(">Q", int(time.time()) // 30 + ahead), hashlib.sha1).digest()
+        start = digest[-1] & 15
+        return f"{(struct.unpack('>I', digest[start:start + 4])[0] & 0x7FFFFFFF) % 1000000:06}"
+
+    def send(self, path, body):
+        self.opener.open(ADMIN_BASE + "/api/health").read()  # sets the security token cookie
+        token = next(unquote(c.value) for c in self.cookies if c.name == "XSRF-TOKEN")
+        form = isinstance(body, str)
+        kind = "application/x-www-form-urlencoded" if form else "application/json"
+        text = self.opener.open(Request(ADMIN_BASE + path, (body if form else json.dumps(body)).encode(),
+                                        {"X-XSRF-TOKEN": token, "Content-Type": kind})).read()
+        return json.loads(text) if text else None
+
+    def code(self, **access):
+        return self.send("/api/admin/codes", {"access": access or {"kind": "PERMANENT"}, "madeFor": "test"})["code"]
+
+
 class App:
     """Uses the app the way a person does: by the words on the screen."""
 
-    def __init__(self, driver):
+    def __init__(self, driver, admin):
         self.driver = driver
+        self.admin = admin
         self.shop = None
 
     def until(self, check, message=""):
@@ -201,7 +245,8 @@ class App:
         self.email = email
 
     def new_shop(self, name="Test Tires"):
-        self.shop = self.api("POST", "/api/shops", {"name": name, "phone": "313-555-0100"})["id"]
+        self.shop = self.api("POST", "/api/shops", {"name": name, "phone": "313-555-0100",
+                                                         "registrationCode": self.admin.code()})["id"]
         return self.shop
 
     def new_ticket(self, *services):
@@ -247,14 +292,20 @@ def driver():
     driver.quit()
 
 
+@pytest.fixture(scope="session")
+def admin():
+    wait_for(f"{BASE}/api/health")
+    return SiteAdmin()
+
+
 @pytest.fixture
-def visitor(driver):
+def visitor(driver, admin):
     """The app with nobody logged in."""
     try:
         driver.switch_to.alert.dismiss()  # left open by a test that failed
     except NoAlertPresentException:
         pass
-    app = App(driver)
+    app = App(driver, admin)
     driver.get(BASE)
     driver.delete_all_cookies()
     driver.execute_script("localStorage.clear()")

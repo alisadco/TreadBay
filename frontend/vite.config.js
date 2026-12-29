@@ -8,7 +8,8 @@ import { playwright } from '@vitest/browser-playwright'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { '/api': 'http://localhost:8080' } },
+  // on this computer the admin page works too, at /admin; on the server only nginx's admin port sends this header
+  server: { proxy: { '/api': { target: 'http://localhost:8080', headers: { 'X-Admin-Site': 'yes' } } } },
   test: {
     coverage: {
       include: ['src/**/*.{js,jsx}'],

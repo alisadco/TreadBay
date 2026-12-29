@@ -42,14 +42,14 @@ class ValidationTest {
     @ValueSource(strings = {"3135550142", "(313) 555-0142", "313.555.0142", "+1 313 555 0142", "1-313-555-0142"})
     void goodPhones(String phone) {
         ok(customer(phone, "", "", ""));
-        ok(new CreateShopRequest("Shop", phone));
+        ok(new CreateShopRequest("Shop", phone, null));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"   ", "555-0142", "113-555-0142", "313-555-01421", "313-555-CARS"})
     void badPhones(String phone) {
         bad(customer(phone, null, null, null));
-        bad(new CreateShopRequest("Shop", phone));
+        bad(new CreateShopRequest("Shop", phone, null));
         bad(new ShopProfileRequest(phone, null, null, null, null));
     }
 

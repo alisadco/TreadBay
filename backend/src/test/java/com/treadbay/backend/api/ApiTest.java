@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.treadbay.backend.TestDatabase;
+import com.treadbay.backend.service.AdminAccess;
+import com.treadbay.backend.service.Mailer;
 import com.treadbay.backend.service.TwilioClient;
 import com.treadbay.backend.service.WheelSizeClient;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -36,10 +39,13 @@ abstract class ApiTest {
 
     @Autowired MockMvc mvc;
     @MockitoBean TwilioClient twilio; // no test ever sends a real text
+    @MockitoBean Mailer mailer; // or a real email
     @MockitoBean WheelSizeClient wheelSize; // or uses up a real lookup
 
     String email;
     String shop; // such as /api/shops/1
+    MockHttpSession session; // kept between requests when set
+    String adminSite; // what the web server would put in the admin header
 
     @BeforeEach
     void createUserAndShop() throws Exception {
@@ -83,6 +89,8 @@ abstract class ApiTest {
     }
 
     private JsonNode call(int status, MockHttpServletRequestBuilder request) throws Exception {
+        if (session != null) request.session(session);
+        if (adminSite != null) request.header(AdminAccess.HEADER, adminSite);
         if (email != null) request.with(user(email));
         var response = mvc.perform(request).andReturn().getResponse();
         String body = response.getContentAsString(StandardCharsets.UTF_8);

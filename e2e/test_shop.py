@@ -128,6 +128,7 @@ def test_two_shops_keep_their_own_tickets(app):
     app.open("Shops")
     app.click("Create or join a shop")
     app.fill("Shop name", "Second Shop")
+    app.fill("Registration code", app.admin.code())
     app.click("Create shop")
     app.until(lambda: "Second Shop" in app.window().text and app.cards("Estimate") == [], "the second shop did not open")
     app.open("Shops")

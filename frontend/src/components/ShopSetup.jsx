@@ -2,13 +2,15 @@ import { useState } from 'react'
 import LogoInput from './LogoInput'
 import { Field } from './fields'
 import useErrors from './useErrors'
-import { firstError, joinErrors, shopErrors, trimmed } from './validate'
+import { firstError, joinErrors, registrationProblem, shopErrors, trimmed } from './validate'
 
-export default function ShopSetup({ error = '', busy = false, onCreate, onJoin }) {
-  const [shop, setShop] = useState({ name: '', phone: '', address: '' })
+export default function ShopSetup({ error = '', busy = false, needsCode = false, onCreate, onJoin }) {
+  const [shop, setShop] = useState({ name: '', phone: '', address: '', registrationCode: '' })
   const [logo, setLogo] = useState('')
   const [code, setCode] = useState('')
   const badShop = shopErrors(shop)
+  const badRegistration = needsCode && registrationProblem(shop.registrationCode)
+  if (badRegistration) badShop.registrationCode = badRegistration
   const badCode = joinErrors({ code })
   const shownShop = useErrors(badShop)
   const shownCode = useErrors(badCode)
@@ -38,6 +40,10 @@ export default function ShopSetup({ error = '', busy = false, onCreate, onJoin }
         {field('Phone (optional)', 'phone', { type: 'tel', maxLength: 30 })}
         {field('Address (optional)', 'address', { maxLength: 200 })}
         <LogoInput logo={logo} onChange={setLogo} />
+        {needsCode && <>
+          {field('Registration code', 'registrationCode', { maxLength: 40, autoComplete: 'off', placeholder: 'ABCD-EFGH-JKLM' })}
+          <small>Only the person creating the shop needs one. Coworkers use the shop’s join code instead.</small>
+        </>}
         <button className="btn-primary" disabled={busy}>Create shop</button>
       </form>
       <form className="box" noValidate onSubmit={join}>

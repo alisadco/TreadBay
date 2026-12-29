@@ -26,6 +26,7 @@ export async function getMe() {
 export async function login({ email, password }) {
   const res = await post('/api/auth/login', { body: new URLSearchParams({ email, password }) })
   if (res.status === 401) throw new Error('Wrong email or password.')
+  if (res.status === 429) throw await refusal(res, 'Too many tries. Try again later.')
   if (!res.ok) throw new Error('Login failed. Check that the server is running.')
 }
 
@@ -35,13 +36,23 @@ export async function register(values) {
   if (!res.ok) throw await refusal(res, 'Could not create the account. Check that the server is running.')
 }
 
+export async function forgotPassword(email) {
+  const res = await post('/api/auth/forgot', { json: { email } })
+  if (!res.ok) throw await refusal(res, 'Could not send the email. Try again.')
+}
+
+export async function resetPassword(token, password) {
+  const res = await post('/api/auth/reset', { json: { token, password } })
+  if (!res.ok) throw await refusal(res, 'Could not save the password. Try again.')
+}
+
 export async function logout() {
   const res = await post('/api/auth/logout')
   if (!res.ok) throw new Error('Could not log out. Try again.')
 }
 
-export async function createShop({ name, phone, address, logo }) {
-  const res = await post('/api/shops', { json: { name, phone } })
+export async function createShop({ name, phone, address, logo, registrationCode }) {
+  const res = await post('/api/shops', { json: { name, phone, registrationCode } })
   if (!res.ok) throw await refusal(res, 'Could not create the shop. Check the name and try again.')
   const { id } = await res.json()
   await ticketApi(id).saveProfile({ phone, address, logo })
@@ -92,8 +103,8 @@ export async function getTickets(shopId) {
   return res.json()
 }
 
-export function ticketApi(shopId) {
-  const base = `/api/shops/${shopId}`
+// reading and saving under one address
+function client(base) {
   async function send(path, body) {
     const res = await post(base + path, { json: body })
     if (!res.ok) throw await refusal(res, 'Could not save. Check the fields and try again.')
@@ -104,6 +115,33 @@ export function ticketApi(shopId) {
     if (!res.ok) throw await refusal(res, 'Could not load. Try again.')
     return res.json()
   }
+  return { read, send }
+}
+
+const admin = client('/api/admin')
+export const adminApi = {
+  // null when this person or this address isn't the admin's
+  status: async () => {
+    const res = await fetch('/api/admin/login')
+    if (res.status === 404) return null
+    if (!res.ok) throw await refusal(res, 'Could not open the admin page. Try again.')
+    return res.json()
+  },
+  enterCode: (code) => admin.send('/login', { code }),
+  codes: () => admin.read('/codes'),
+  makeCode: (code) => admin.send('/codes', code),
+  cancelCode: (id) => admin.send(`/codes/${id}/cancel`),
+  shops: () => admin.read('/shops'),
+  setAccess: (id, access) => admin.send(`/shops/${id}/access`, access),
+  turn: (id, off) => admin.send(`/shops/${id}/turn`, { off }),
+  resetLink: (id, userId) => admin.send(`/shops/${id}/people/${userId}/reset-link`),
+  notes: (id) => admin.read(`/shops/${id}/notes`),
+  addNote: (id, body) => admin.send(`/shops/${id}/notes`, { body }),
+  deleteNote: (id, noteId) => admin.send(`/shops/${id}/notes/${noteId}/delete`),
+}
+
+export function ticketApi(shopId) {
+  const { read, send } = client(`/api/shops/${shopId}`)
   return {
     findCustomers: (phone) => read(`/customers?q=${encodeURIComponent(phone)}`),
     getCustomer: (id) => read(`/customers/${id}`),
@@ -131,6 +169,7 @@ export function ticketApi(shopId) {
     setRole: (userId, role) => send(`/members/${userId}/role`, { role }),
     removeMember: (userId) => send(`/members/${userId}/remove`),
     changeJoinCode: () => send('/join-code'),
+    redeemCode: (code) => send('/registration-code', { code }),
     profile: () => read('/profile'),
     saveProfile: (profile) => send('/profile', profile),
     saveTags: (id, tags) => send(`/tickets/${id}/tags`, { tags }),

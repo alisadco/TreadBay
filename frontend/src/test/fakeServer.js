@@ -11,12 +11,12 @@ export const ticket = {
   id: 1, customerId: 7, vehicleId: 3, car: 'Red 2019 Honda Fit', customerName: 'Ann Lee', phone: '3135550199', service: 'Rotate', services: [{ name: 'Rotate', qty: 1 }],
   price: 20, plate: 'MI ABC123', odoIn: null, odoOut: null, tags: [], paid: 0,
 }
-const shop = { id: 1, name: 'Tires', joinCode: 'ABCD2345', role: 'OWNER' }
+const shop = { id: 1, name: 'Tires', joinCode: 'ABCD2345', role: 'OWNER', access: 'PERMANENT', accessEnds: null, expired: false, turnedOff: false }
 
 // answers what the real server would for one shop; paths under /api/shops/1 are written without it
 const defaults = () => ({
   'GET /api/health': 'ok',
-  'GET /api/auth/me': { id: 1, email: 'sam@example.com', fullName: 'Sam', defaultShopId: 1, shops: [shop] },
+  'GET /api/auth/me': { id: 1, email: 'sam@example.com', fullName: 'Sam', defaultShopId: 1, shops: [shop], needsCode: false },
   'GET /board': { columns: [{ id: 'work', name: 'Working' }], placements: [] },
   'GET /tickets': [ticket],
   'GET /tickets/1/services': [rotate],

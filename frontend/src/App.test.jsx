@@ -223,3 +223,82 @@ it('prints from a hidden frame and removes it afterwards', () => {
   page.onafterprint()
   expect(document.querySelector('iframe')).toBeNull()
 })
+
+const withShop = (changes) => { server.replies['GET /api/auth/me'] = me({ shops: [{ ...me().shops[0], ...changes }] }) }
+const inDays = (n) => new Date(Date.now() + n * 24 * 60 * 60 * 1000 - 1000).toISOString()
+
+it('asks for a registration code only on a site that uses them', async () => {
+  const after = me()
+  server.replies['GET /api/auth/me'] = me({ defaultShopId: null, shops: [], needsCode: true })
+  render(<App />)
+  await screen.findByText('Welcome, Sam')
+  type(/^Shop name/, 'Tires')
+  click('Create shop')
+  expect(screen.getByText('Registration code is required.')).toBeTruthy()
+  type(/^Registration code/, 'abcd-efgh-jkl')
+  expect(screen.getByText('Registration code must be 12 letters and numbers.')).toBeTruthy()
+  type(/^Registration code/, 'abcd-efgh-jklm')
+  server.replies['POST /api/shops'] = { id: 1 }
+  server.replies['GET /api/auth/me'] = after
+  click('Create shop')
+  await screen.findByText('+ New ticket')
+  expect(server.sent('/api/shops')[0].registrationCode).toBe('abcd-efgh-jklm')
+})
+
+it('keeps an expired shop working, with a notice and a place for a new code', async () => {
+  withShop({ access: 'TRIAL', accessEnds: inDays(-2), expired: true })
+  await signedIn()
+  const banner = screen.getByRole('region', { name: 'Shop access' })
+  expect(banner.textContent).toContain('This shop’s trial ended')
+  click('Enter a code')
+  click('Use code')
+  expect(screen.getByText('Registration code is required.')).toBeTruthy()
+  type(/^Registration code/, 'ABCD-EFGH-JKLM')
+  server.refuse('POST /registration-code', 400, 'That registration code has already been used.')
+  click('Use code')
+  expect(await screen.findByText('That registration code has already been used.')).toBeTruthy()
+  server.replies['POST /registration-code'] = undefined
+  withShop({ access: 'PERMANENT', accessEnds: null, expired: false })
+  click('Use code')
+  await until(() => expect(screen.queryByRole('region', { name: 'Shop access' })).toBeNull())
+  expect(server.sent('/registration-code').at(-1)).toEqual({ code: 'ABCD-EFGH-JKLM' })
+})
+
+it.each([
+  ['an owner a week before', { accessEnds: inDays(7), access: 'UNTIL' }, 'Your access ends in 7 days'],
+  ['an owner earlier than that', { accessEnds: inDays(8), access: 'UNTIL' }, null],
+  ['a tech before', { accessEnds: inDays(2), access: 'TRIAL', role: 'TECH' }, null],
+  ['a tech after', { accessEnds: inDays(-1), access: 'TRIAL', role: 'TECH', expired: true }, 'Ask the shop’s owner'],
+])('decides what to tell %s', async (_, changes, words) => {
+  withShop(changes)
+  await signedIn()
+  const banner = screen.queryByRole('region', { name: 'Shop access' })
+  if (!words) return expect(banner).toBeNull()
+  expect(banner.textContent).toContain(words)
+  expect(Boolean(screen.queryByText('Enter a code'))).toBe(changes.role !== 'TECH')
+})
+
+it('shows only a notice when the shop was turned off, until it is back on', async () => {
+  withShop({ turnedOff: true })
+  render(<App />)
+  expect(await screen.findByText('Tires is turned off')).toBeTruthy()
+  expect(screen.queryByText('+ New ticket')).toBeNull()
+  expect(screen.getByText('Enter a code')).toBeTruthy()
+  withShop({ turnedOff: false })
+  click('Check again')
+  expect(await screen.findByText('+ New ticket')).toBeTruthy()
+})
+
+it('notices while it is open that the shop was turned off, without following other screens', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
+  try {
+    await signedIn()
+    const first = me().shops[0]
+    server.replies['GET /api/auth/me'] = me({ defaultShopId: 2, shops: [{ ...first, turnedOff: true }, { ...first, id: 2, name: 'Second' }] })
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000)
+    expect(await screen.findByText('Tires is turned off')).toBeTruthy()
+    expect(screen.getByLabelText('Current shop').value).toBe('1')
+  } finally {
+    vi.useRealTimers()
+  }
+})

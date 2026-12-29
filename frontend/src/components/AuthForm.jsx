@@ -4,7 +4,7 @@ import { Field } from './fields'
 import useErrors from './useErrors'
 import { firstError, loginErrors, registerErrors } from './validate'
 
-export default function AuthForm({ mode = 'login', error = '', busy = false, onSubmit, onSwitchMode }) {
+export default function AuthForm({ mode = 'login', error = '', busy = false, onSubmit, onSwitchMode, onForgot, title = 'TreadBay' }) {
   const [values, setValues] = useState({ fullName: '', email: '', password: '' })
   const registering = mode === 'register'
   const action = registering ? 'Create account' : 'Log in'
@@ -25,7 +25,7 @@ export default function AuthForm({ mode = 'login', error = '', busy = false, onS
 
   return (
     <main className="welcome">
-    <h1><Icon name="tire" />TreadBay</h1>
+    <h1><Icon name="tire" />{title}</h1>
     <form className="box auth" noValidate onSubmit={submit}>
       <h2>{registering ? 'Set up your account' : 'Welcome back'}</h2>
       {registering && field('fullName', 'Full name', 'text', { autoComplete: 'name', maxLength: 120 })}
@@ -35,9 +35,12 @@ export default function AuthForm({ mode = 'login', error = '', busy = false, onS
         : { autoComplete: 'current-password' })}
       {error && <p role="alert">{error}</p>}
       <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Please wait…' : action}</button>
-      <button type="button" className="link" onClick={() => { shown.hideAll(); onSwitchMode() }}>
-        {registering ? 'I already have an account' : 'Create a new account'}
-      </button>
+      {onForgot && !registering && <button type="button" className="link" onClick={onForgot}>Forgot your password?</button>}
+      {onSwitchMode && (
+        <button type="button" className="link" onClick={() => { shown.hideAll(); onSwitchMode() }}>
+          {registering ? 'I already have an account' : 'Create a new account'}
+        </button>
+      )}
     </form>
     </main>
   )

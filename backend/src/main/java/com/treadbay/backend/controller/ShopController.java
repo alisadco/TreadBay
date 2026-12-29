@@ -4,7 +4,9 @@ package com.treadbay.backend.controller;
 import com.treadbay.backend.dto.CreateShopRequest;
 import com.treadbay.backend.dto.JoinShopRequest;
 import com.treadbay.backend.dto.MemberDto;
+import com.treadbay.backend.dto.RedeemRequest;
 import com.treadbay.backend.dto.RoleRequest;
+import com.treadbay.backend.service.RegistrationService;
 import com.treadbay.backend.service.ShopService;
 
 import jakarta.validation.Valid;
@@ -19,9 +21,11 @@ import org.springframework.web.bind.annotation.*;
 public class ShopController {
 
     private final ShopService shopService;
+    private final RegistrationService registration;
 
-    public ShopController(ShopService shopService) {
+    public ShopController(ShopService shopService, RegistrationService registration) {
         this.shopService = shopService;
+        this.registration = registration;
     }
 
     @PostMapping
@@ -80,6 +84,13 @@ public class ShopController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void removeMember(@PathVariable Long id, @PathVariable Long userId, Principal principal) {
         shopService.removeMember(id, userId, principal);
+    }
+
+    /** Gives a shop more time with another registration code. */
+    @PostMapping("/{id}/registration-code")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void redeem(@PathVariable Long id, @Valid @RequestBody RedeemRequest request, Principal principal) {
+        registration.redeem(id, request.code(), principal);
     }
 
     @PostMapping("/{id}/join-code")

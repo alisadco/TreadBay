@@ -59,6 +59,11 @@ export function registerErrors(values) {
   return errors
 }
 
+export const passwordProblem = (password) =>
+  registerErrors({ fullName: 'Any', email: 'any@example.com', password }).password ?? ''
+
+export const emailProblem = (value) => firstError(check({ email: ['Email', required, email] })({ email: value }))
+
 export const shopErrors = check({
   name: ['Shop name', required, atMost(120)],
   phone: ['Phone', phone, atMost(30)],
@@ -68,6 +73,10 @@ export const shopErrors = check({
 export const joinErrors = check({
   code: ['Join code', required, matches(/^[A-Za-z0-9]{8}$/, 'must be 8 letters and numbers')],
 })
+
+export const registrationProblem = (code) => firstError(check({
+  code: ['Registration code', required, matches(/^([ -]*[A-Za-z0-9]){12}[ -]*$/, 'must be 12 letters and numbers')],
+})({ code }))
 
 export const profileErrors = check({
   address: ['Address', atMost(200)],

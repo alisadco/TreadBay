@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import AccessBanner from './components/AccessBanner'
 import ask from './components/ask'
 import AuthForm from './components/AuthForm'
 import ShopSetup from './components/ShopSetup'
@@ -6,6 +7,8 @@ import ShopBoard from './components/ShopBoard'
 import Icon from './components/Icon'
 import ColumnManager from './components/ColumnManager'
 import Inventory from './components/Inventory'
+import { ForgotPassword } from './components/PasswordForms'
+import RedeemCode from './components/RedeemCode'
 import Reports from './components/Reports'
 import ShopProfile from './components/ShopProfile'
 import Services from './components/Services'
@@ -16,6 +19,7 @@ import { createShop, getMe, joinShop, login, logout, register, selectShop, leave
 // each page has its own address (#inventory), so reloading and the back button work
 const PAGES = ['Workflow', 'Inventory', 'Services', 'Reports', 'Shops', 'Account settings']
 const addressOf = (page) => page.toLowerCase().replace(' ', '-')
+const LOOK_EVERY = 5 * 60 * 1000 // for a shop that ran out of time or was turned off
 const currentPage = () => PAGES.find((page) => addressOf(page) === window.location.hash.slice(1)) ?? PAGES[0]
 
 export default function App() {
@@ -35,6 +39,21 @@ export default function App() {
   useEffect(() => {
     getMe().then(setUser).catch((e) => { setError(e.message); setUser(null) })
   }, [])
+
+  const signedIn = Boolean(user)
+  useEffect(() => {
+    if (!signedIn) return
+    const look = () => {
+      if (document.hidden) return
+      getMe().then((latest) => latest && setUser((old) => {
+        // someone may have switched shops on another screen; this one stays where it is
+        const same = latest.shops.some((s) => s.id === old?.defaultShopId)
+        return old && { ...latest, defaultShopId: same ? old.defaultShopId : latest.defaultShopId }
+      })).catch(() => {}) // the next look may work
+    }
+    const timer = setInterval(look, LOOK_EVERY)
+    return () => clearInterval(timer)
+  }, [signedIn])
 
   const shown = useRef(page)
 
@@ -85,12 +104,14 @@ export default function App() {
   if (user === undefined) return <p className="empty">Loading…</p>
 
   if (!user) {
+    if (mode === 'forgot') return <ForgotPassword onBack={() => setMode('login')} />
     return (
       <AuthForm
         mode={mode}
         error={error}
         busy={busy}
         onSubmit={submit}
+        onForgot={() => { setError(''); setMode('forgot') }}
         onSwitchMode={() => { setError(''); setMode(mode === 'login' ? 'register' : 'login') }}
       />
     )
@@ -121,10 +142,34 @@ export default function App() {
     <ShopSetup
       error={error}
       busy={busy}
+      needsCode={user.needsCode}
       onCreate={(values) => addShop(() => createShop(values))}
       onJoin={(code) => addShop(() => joinShop(code))}
     />
   )
+
+  // the site admin turned it off, and the server refuses everything in it
+  if (shop?.turnedOff) {
+    return (
+      <main className="welcome">
+        <section className="box turned-off">
+          <h2>{shop.name} is turned off</h2>
+          <p>Nothing was deleted. {shop.role === 'OWNER' ? 'Contact TreadBay to turn it back on, or enter a new registration code.' : 'The shop’s owner can contact TreadBay to turn it back on.'}</p>
+          {error && <p role="alert">{error}</p>}
+          {shop.role === 'OWNER' && <RedeemCode shopId={shop.id} onChanged={async () => setUser(await getMe())} />}
+          {user.shops.length > 1 && (
+            <label>Current shop
+              <select value={shop.id} disabled={busy} onChange={(e) => addShop(() => selectShop(e.target.value))}>
+                {user.shops.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </label>
+          )}
+          <button type="button" disabled={busy} onClick={() => run(async () => setUser(await getMe()))}>Check again</button>
+        </section>
+        <button className="link" onClick={logOut}>Log out</button>
+      </main>
+    )
+  }
 
   if (!shop) {
     return (
@@ -150,6 +195,7 @@ export default function App() {
         <div className="sidebar-foot"><strong>{shop.name}</strong>{user.fullName}</div>
       </aside>
       <main>
+        <AccessBanner key={`access-${shop.id}`} shop={shop} onChanged={async () => setUser(await getMe())} />
         {visible === 'Workflow' ? (
           <ShopBoard key={`${shop.id}-${boardVersion}`} shopId={shop.id} shopName={shop.name} canDelete={manages} />
         ) : (

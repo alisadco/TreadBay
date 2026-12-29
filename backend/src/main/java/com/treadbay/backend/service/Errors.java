@@ -24,6 +24,10 @@ final class Errors {
         return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
     }
 
+    static ResponseStatusException tooMany(String message) {
+        return new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, message);
+    }
+
     static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND);
     }

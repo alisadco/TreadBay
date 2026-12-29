@@ -21,6 +21,13 @@ services:
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
       WHEELSIZE_API_KEY: ${WHEELSIZE_API_KEY:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      APP_URL: ${APP_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     depends_on:
       db:
         condition: service_healthy
@@ -30,6 +37,8 @@ services:
     depends_on: [backend]
     ports:
       - "${WEB_PORT:-8088}:80"
+      # the admin page, for your own network only. Without ADMIN_PORT it gets a free port only the server can reach
+      - "${ADMIN_PORT:-127.0.0.1:}:81"
     healthcheck:   # goes through nginx to the backend, so it covers both
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
       interval: 5s

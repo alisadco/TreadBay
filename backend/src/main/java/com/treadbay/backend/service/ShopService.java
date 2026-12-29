@@ -29,12 +29,17 @@ public class ShopService {
     private final UserRepository users;
     private final MembershipRepository memberships;
     private final ShopAccess access;
+    private final RegistrationService registration;
+    private final Attempts attempts;
 
-    public ShopService(ShopRepository shops, UserRepository users, MembershipRepository memberships, ShopAccess access) {
+    public ShopService(ShopRepository shops, UserRepository users, MembershipRepository memberships, ShopAccess access,
+            RegistrationService registration, Attempts attempts) {
         this.shops = shops;
         this.users = users;
         this.memberships = memberships;
         this.access = access;
+        this.registration = registration;
+        this.attempts = attempts;
     }
 
     @Transactional
@@ -49,6 +54,7 @@ public class ShopService {
 
         Shop savedShop = shops.save(shop);
 
+        registration.open(savedShop, request.registrationCode(), principal);
         addMember(principal, savedShop, Role.OWNER);
         return savedShop.getId();
     }
@@ -58,9 +64,11 @@ public class ShopService {
         JoinShopRequest request,
         Principal principal
     ) {
+        attempts.guess(Attempts.JOIN_CODE, principal.getName());
         Shop shop = shops.findByJoinCode(
             request.code().trim().toUpperCase()
         ).orElseThrow(Errors::notFound);
+        attempts.right(Attempts.JOIN_CODE, principal.getName());
 
         // whoever comes back to a shop that everyone left is its owner again; anyone else starts as a tech
         addMember(principal, shop, memberships.findShopLocked(shop.getId()).isEmpty() ? Role.OWNER : Role.TECH);

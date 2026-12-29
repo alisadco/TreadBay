@@ -215,6 +215,38 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .mine .note-body { flex-direction: row-reverse; }
 .mine .note-body p { border-color: var(--brand); border-radius: 14px 14px 4px 14px; background: var(--brand); color: #fff; }
 
+/* registration codes and the site admin's page */
+.access-banner { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; padding: .7rem 1.5rem; background: var(--warn-soft); color: var(--warn); border-bottom: 1px solid var(--line); }
+.access-banner.expired { background: var(--bad-soft); color: var(--bad); }
+.access-banner p { flex: 1 1 20rem; }
+.redeem { flex: 1 1 100%; align-items: flex-end; }
+.redeem label { flex: 0 1 18rem; }
+.turned-off { max-width: 30rem; }
+.access-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .75rem; }
+.access-kinds button { flex-direction: column; align-items: flex-start; gap: .15rem; padding: .7rem 1rem; text-align: left; white-space: normal; }
+.access-kinds small { font-weight: 400; }
+.access-kinds button[aria-pressed='true'] { border-color: var(--brand); background: var(--brand-soft); box-shadow: 0 0 0 1px var(--brand); }
+.access-kinds + label { max-width: 14rem; }
+.code { font: 600 1rem ui-monospace, Consolas, monospace; letter-spacing: .05em; overflow-wrap: anywhere; }
+.made { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .8rem 1rem; border-radius: var(--radius); background: var(--good-soft); color: var(--ink); }
+.reset-link { overflow-wrap: anywhere; user-select: all; }
+.made .code { font-size: 1.3rem; }
+.made span { flex: 1; min-width: 10rem; }
+.badge.new { background: var(--brand-soft); color: var(--brand-dark); }
+.badge.bad { background: var(--bad-soft); color: var(--bad); }
+.badge.off { background: var(--sunken); color: var(--muted); }
+.admin-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) 11rem; gap: .5rem 1rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.admin-row small { display: block; }
+.admin-row .actions { display: flex; justify-content: flex-end; gap: .4rem; }
+.admin-row .latest { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; }
+.topbar .log-out { margin-left: auto; }
+.shop-note { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem 1rem; padding: .6rem 0; border-top: 1px solid var(--line); }
+.shop-note small { grid-column: 1 / -1; }
+.shop-note p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shop-note.automatic p { color: var(--muted); }
+.shop-note button { align-self: start; }
+@media (max-width: 700px) { .admin-row { grid-template-columns: minmax(0, 1fr) auto; } }
+
 /* text messages */
 .chat { display: flex; flex-direction: column; height: min(46rem, 100dvh - 3rem); }
 .chat .window-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .75rem; }

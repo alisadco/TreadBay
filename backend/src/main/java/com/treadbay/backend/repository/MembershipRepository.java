@@ -20,6 +20,9 @@ public interface MembershipRepository extends JpaRepository<Membership, Membersh
     @Query("select m from Membership m join fetch m.shop s where m.key.userId = :userId order by s.id")
     List<Membership> findUser(Long userId);
 
+    @Query("select m from Membership m join fetch m.user u order by lower(u.fullName), u.id")
+    List<Membership> findEveryone();
+
     /** Everyone in the shop, held until the transaction ends, so two owners can't step down at once. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Membership m where m.key.shopId = :shopId order by m.key.userId")
