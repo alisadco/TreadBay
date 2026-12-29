@@ -24,6 +24,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [stock, setStock] = useState([])
   const [serviceQuery, setServiceQuery] = useState('')
   const serviceSearch = useRef(null)
+  const added = useRef(0) // how many services were added since the ticket opened
   const [openLines, setOpenLines] = useState([])
   useEffect(() => { api.inventory().then(setStock).catch(() => {}) }, [])
   useEffect(() => {
@@ -78,6 +79,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
     if (problem) throw new Error(`Not saved yet. ${problem}`)
     const next = { customer, vehicleId, odo, lines, tags, ...changes }
     setSaveState('Saving…')
+    const addedBefore = added.current
     const num = (v) => (v === '' ? null : Number(v))
     await api.saveTicket(ticket.id, {
       customerId: next.customer?.id ?? null,
@@ -92,7 +94,9 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       }),
     })
     setSaveState('All changes saved')
-    setStock(await api.inventory()) // saving moved parts in or out of stock
+    const newStock = await api.inventory() // saving moved parts in or out of stock
+    // a service added meanwhile isn't counted in it yet, and gets a save of its own
+    if (added.current === addedBefore) setStock(newStock)
     await onChanged()
   }
 
@@ -120,6 +124,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
     const short = shortOf(service)
     if (short) return setError(`Not enough ${short.name} in stock (${short.quantity} left).`)
     setError('')
+    added.current++
     const used = partsUsed(service.items)
     setStock(stock.map((s) => ({ ...s, quantity: s.quantity - (used.get(s.id) ?? 0) })))
     setLines([...lines, { ...service }])

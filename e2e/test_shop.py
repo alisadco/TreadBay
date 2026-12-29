@@ -42,20 +42,21 @@ def test_inventory(app):
     app.see("No items yet.")
 
 
-def test_find_a_canned_service_by_tire_size(app):
+def test_add_a_tire_twice_from_the_open_list(app):
     app.new_item(name="Defender 225/65R17", price=150, quantity=9)
     tire = app.get("/inventory")[0]["id"]
-    items = '[{"kind":"part","name":"Defender 225/65R17","qty":4,"price":150,"inventoryId":%d}]' % tire
-    app.post("/services", {"services": [{"name": "Set of four", "items": items}, {"name": "Rotate", "items": "[]"}]})
+    items = '[{"kind":"part","name":"Defender 225/65R17","qty":1,"price":150,"inventoryId":%d}]' % tire
+    app.post("/services", {"services": [{"name": "One Defender", "items": items}, {"name": "Rotate", "items": "[]"}]})
     ticket = app.new_ticket()
     app.reload()
     app.open_ticket(ticket)
     app.fill("Add a canned service", "2256517")
-    app.see("enough for 2", "$600.00")
+    app.see("enough for 9", "$150.00")
     app.not_see("no stock needed")
-    app.click("Add Set of four")
-    app.see("Grand total: $600.00")
-    app.until(lambda: app.get("/inventory")[0]["quantity"] == 5, "the tires did not leave stock")
+    app.click("Add One Defender")
+    app.click("Add One Defender")  # the list is still open
+    app.see("Services (2)", "enough for 7", "Grand total: $300.00")
+    app.until(lambda: app.get("/inventory")[0]["quantity"] == 7, "the tires did not leave stock")
 
 
 def test_services(app):

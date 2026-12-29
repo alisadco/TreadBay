@@ -59,20 +59,47 @@ describe('services', () => {
     await openTicket()
     const box = screen.getByLabelText('Add a canned service')
     fireEvent.focus(box)
-    await until(() => expect(screen.getByRole('button', { name: 'Add Four tires' }).textContent).toBe('Four tiresenough for 2$400.00'))
-    expect(screen.getByRole('button', { name: 'Add Flat repair' }).textContent).toContain('no stock needed')
+    await until(() => expect(screen.getByRole('button', { name: 'Add Four tires' }).parentElement.textContent).toBe('Four tiresenough for 2$400.00Add'))
+    expect(screen.getByRole('button', { name: 'Add Flat repair' }).parentElement.textContent).toContain('no stock needed')
     expect(screen.queryByRole('button', { name: /Defender/ })).toBeNull() // parts are not listed by themselves
     type('Add a canned service', 'zzz')
     expect(screen.getByText('No canned services match.')).toBeTruthy()
     type('Add a canned service', '2256517')
     expect(screen.queryByRole('button', { name: 'Add Flat repair' })).toBeNull()
+    const button = () => screen.getByRole('button', { name: 'Add Four tires' })
     click('Add Four tires')
-    expect(box.value).toBe('')
-    expect(total()).toBe('Grand total: $420.00')
-    fireEvent.click(box)
-    expect(screen.getByRole('button', { name: 'Add Four tires' }).textContent).toContain('enough for 1')
-    fireEvent.blur(box)
+    expect(button().parentElement.textContent).toContain('enough for 1') // still open, to add it again
+    click('Add Four tires')
+    expect(button().disabled).toBe(true)
+    expect(box.value).toBe('2256517')
+    expect(total()).toBe('Grand total: $820.00')
+    await until(() => expect(lastSave()?.services).toHaveLength(3))
+    fireEvent.pointerDown(button())
+    fireEvent.blur(box) // as on phones, where a tap can take the focus away
+    expect(button()).toBeTruthy()
+    fireEvent.pointerDown(document.body)
     expect(screen.queryByRole('button', { name: 'Add Four tires' })).toBeNull()
+  })
+
+  it('keeps counting stock when a service is added during a save', async () => {
+    let answerSave
+    server.replies['GET /inventory'] = [{ ...tire, quantity: 12 }]
+    await openTicket()
+    await findService('four')
+    const button = () => screen.getByRole('button', { name: 'Add Four tires' }).parentElement.textContent
+    await until(() => expect(button()).toContain('enough for 3'))
+    server.replies['POST /tickets/1'] = () => new Promise((resolve) => { answerSave = () => resolve({}) })
+    click('Add Four tires')
+    await until(() => expect(saves()).toHaveLength(1))
+    click('Add Four tires')
+    expect(button()).toContain('enough for 1')
+    server.replies['GET /inventory'] = [{ ...tire, quantity: 8 }] // what the server knows so far
+    answerSave()
+    await until(() => expect(saves()).toHaveLength(2))
+    expect(button()).toContain('enough for 1')
+    server.replies['GET /inventory'] = [{ ...tire, quantity: 4 }]
+    answerSave()
+    expect(await screen.findByText('All changes saved')).toBeTruthy()
   })
 
   it('stops at 30 services', async () => {

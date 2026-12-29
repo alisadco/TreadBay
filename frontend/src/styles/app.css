@@ -157,10 +157,11 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .items td.move { white-space: nowrap; }
 .items > select { flex: 1; min-width: 12rem; }
 .service-search .dropdown { flex: 1 1 14rem; }
-.service-search .menu button { gap: .25rem .9rem; flex-wrap: wrap; padding-block: .5rem; color: var(--ink); }
-.service-search .menu button:disabled { color: var(--muted); }
-.service-search .menu b { flex: 1; min-width: 9rem; font-weight: 600; overflow-wrap: anywhere; }
-.service-search .menu small { color: var(--muted); }
+.service-option { display: flex; flex-wrap: wrap; gap: .25rem .9rem; align-items: center; padding: .4rem .5rem .4rem .9rem; }
+.service-option + .service-option { border-top: 1px solid var(--line); }
+.service-option b { flex: 1; min-width: 9rem; font-weight: 600; overflow-wrap: anywhere; }
+.service-option small { color: var(--muted); }
+.menu .service-option button { justify-content: center; min-width: 4.5rem; color: #fff; font-weight: 600; touch-action: manipulation; }
 .fitment { display: flex; flex-direction: column; gap: .6rem; margin-top: .75rem; }
 .fitment ul { list-style: none; margin: 0; padding: 0; }
 .fitment li { display: flex; flex-wrap: wrap; gap: .4rem .75rem; align-items: center; padding: .5rem 0; border-top: 1px solid var(--line); }

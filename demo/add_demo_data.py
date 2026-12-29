@@ -2,9 +2,12 @@
 
     python add_demo_data.py                              the live app
     python add_demo_data.py http://localhost:5173        another copy of the app
+    python add_demo_data.py --replace-stock              only inventory and canned services: removes all the old
+                                                         ones and puts in the ones from catalog.py
 
 It asks for a login, shows which shop it will fill, and waits for a yes. Everything goes through the
 app's own API, so the app's rules apply. Running it again adds only what is missing.
+--replace-stock saves the old lists to a file first, and leaves customers, tickets and payments alone.
 Phone numbers are 555-01xx, which are reserved for fiction, and emails end in example.com.
 """
 import getpass
@@ -14,85 +17,11 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 
-# size, brand and model, cost, price, in stock, reorder below, fill up to
-TIRES = """
-205/55R16 | Hankook Kinergy ST H735        |  68 |  96 | 12 | 4 | 16
-205/55R16 | Michelin Defender2             | 112 | 152 |  8 | 4 | 12
-205/60R16 | General AltiMAX RT45           |  74 | 104 |  8 | 4 | 12
-215/55R16 | Continental TrueContact Tour   | 101 | 139 |  8 | 4 | 12
-215/55R16 | Kumho Solus TA51a              |  72 | 101 |  3 | 4 | 12
-245/75R16 | Falken Wildpeak A/T3W          | 124 | 169 |  8 | 4 | 12
-215/55R17 | Bridgestone Turanza QuietTrack | 126 | 172 |  8 | 4 | 12
-215/65R17 | Goodyear Assurance All-Season  |  98 | 136 |  4 | 4 |  8
-225/50R17 | Hankook Kinergy ST H735        |  88 | 123 |  8 | 4 | 12
-225/55R17 | General AltiMAX RT45           |  92 | 128 |  8 | 4 | 12
-225/65R17 | Michelin Defender2             | 134 | 182 | 16 | 8 | 24
-225/65R17 | Cooper Endeavor                |  97 | 134 | 14 | 8 | 24
-225/65R17 | Bridgestone Blizzak WS90       | 128 | 175 |  6 | 8 | 16
-235/50R17 | Kumho Solus TA51a              |  89 | 124 |  8 | 4 | 12
-235/55R17 | Goodyear Assurance WeatherReady | 128 | 176 |  8 | 4 | 12
-235/65R17 | Michelin CrossClimate2         | 149 | 204 | 12 | 4 | 16
-235/65R17 | Cooper Endeavor                |  99 | 138 |  8 | 4 | 12
-245/70R17 | Firestone Destination LE3      | 118 | 162 |  8 | 4 | 12
-245/75R17 | BFGoodrich All-Terrain T/A KO2 | 172 | 234 |  8 | 4 | 12
-265/70R17 | Falken Wildpeak A/T3W          | 148 | 202 | 12 | 4 | 16
-265/70R17 | Michelin Defender LTX M/S2     | 176 | 239 |  8 | 4 | 12
-215/55R18 | Hankook Kinergy ST H735        |  97 | 135 |  4 | 4 |  8
-225/45R18 | Continental ExtremeContact DWS06 Plus | 148 | 203 | 8 | 4 | 12
-235/45R18 | Michelin Pilot Sport All Season 4 | 171 | 232 |  8 | 4 | 12
-235/45R18 | Hankook Kinergy ST H735        |  99 | 138 |  8 | 4 | 12
-235/55R18 | Goodyear Eagle Sport All-Season | 131 | 179 | 8 | 4 | 12
-235/60R18 | Bridgestone Turanza QuietTrack | 146 | 199 |  4 | 4 |  8
-245/60R18 | Michelin CrossClimate2         | 168 | 229 |  8 | 4 | 12
-245/60R18 | General Grabber HTS60          | 116 | 160 |  8 | 4 | 12
-255/65R18 | Firestone Destination LE3      | 129 | 177 |  8 | 4 | 12
-265/65R18 | Goodyear Wrangler Workhorse AT | 151 | 206 | 12 | 4 | 16
-265/65R18 | Michelin Defender LTX M/S2     | 183 | 249 |  8 | 4 | 12
-275/65R18 | Falken Wildpeak A/T3W          | 169 | 229 |  8 | 4 | 12
-"""
-
-# name, cost, price, in stock, reorder below, fill up to
-PARTS = """
-Rubber valve stem            |  0.60 |   4.00 | 150 | 50 | 200
-Wheel weights (per wheel)    |  0.80 |   3.00 | 200 | 80 | 300
-TPMS sensor, universal       | 24.00 |  55.00 |  18 |  8 |  24
-TPMS service kit             |  2.50 |   8.00 |  40 | 16 |  60
-Patch-plug, 1/4 in           |  1.10 |   6.00 |  60 | 20 | 100
-Lug nut, chrome              |  1.40 |   4.50 |  80 | 40 | 120
-Wiper blade, 22 in           |  7.50 |  18.00 |  14 |  8 |  24
-Wiper blade, 26 in           |  8.50 |  20.00 |   5 |  8 |  24
-Oil, full synthetic 0W-20 (qt) | 4.75 | 9.50 |  72 | 24 |  96
-Oil filter, spin-on          |  4.20 |  11.00 |  22 | 10 |  30
-Cabin air filter             |  8.00 |  24.00 |  12 |  6 |  18
-Brake pads, front ceramic (set) | 38.00 | 79.00 | 7 | 4 | 12
-Battery, group 35 AGM        | 138.00 | 209.00 |  4 |  2 |   6
-"""
-
-RATE = 150  # labor, per hour
-FEE = "Tire disposal"
-# each item is part, labor (hours) or misc (flat price): (kind, name, quantity, price); parts take their price from stock
-CANNED = {
-    "Mount and balance (4 tires)": [("misc", "Mount and balance", 4, 20), ("part", "Rubber valve stem", 4), ("part", "Wheel weights (per wheel)", 4), ("misc", FEE, 4, 3)],
-    "Mount and balance (2 tires)": [("misc", "Mount and balance", 2, 20), ("part", "Rubber valve stem", 2), ("part", "Wheel weights (per wheel)", 2), ("misc", FEE, 2, 3)],
-    "Mount and balance (1 tire)": [("misc", "Mount and balance", 1, 20), ("part", "Rubber valve stem", 1), ("part", "Wheel weights (per wheel)", 1), ("misc", FEE, 1, 3)],
-    "Tire rotation": [("misc", "Rotate tires and set pressures", 1, 25)],
-    "Rotate and rebalance": [("misc", "Rotate and rebalance", 4, 15), ("part", "Wheel weights (per wheel)", 4)],
-    "Flat repair": [("misc", "Patch and rebalance", 1, 24), ("part", "Patch-plug, 1/4 in", 1)],
-    "Wheel alignment": [("labor", "Four-wheel alignment", 0.7, RATE)],
-    "TPMS sensor replacement": [("part", "TPMS sensor, universal", 1), ("labor", "Replace and program sensor", 0.3, RATE)],
-    "TPMS service (4 wheels)": [("part", "TPMS service kit", 4), ("labor", "Rebuild and relearn sensors", 0.2, RATE)],
-    "Seasonal changeover (tires on rims)": [("labor", "Swap four wheels", 0.4, RATE)],
-    "Seasonal changeover (tires off rims)": [("misc", "Dismount, mount and balance", 4, 22), ("part", "Wheel weights (per wheel)", 4)],
-    "Tire storage (one season)": [("misc", "Store four tires", 1, 80)],
-    "Synthetic oil change (5 qt)": [("part", "Oil, full synthetic 0W-20 (qt)", 5), ("part", "Oil filter, spin-on", 1), ("labor", "Change oil and filter", 0.2, RATE)],
-    "Front brake pads": [("part", "Brake pads, front ceramic (set)", 1), ("labor", "Replace front pads", 1, RATE)],
-    "Brake inspection": [("misc", "Measure pads and rotors", 1, 30)],
-    "Battery replacement": [("part", "Battery, group 35 AGM", 1), ("labor", "Replace and test battery", 0.3, RATE)],
-    "Wiper blades (pair)": [("part", "Wiper blade, 22 in", 1), ("part", "Wiper blade, 26 in", 1)],
-    "Cabin air filter": [("part", "Cabin air filter", 1), ("labor", "Replace filter", 0.1, RATE)],
-}
+from catalog import CANNED, STOCK
 
 # first, last, phone, street, city, zip, then one or more cars: year, make, model, trim, color, tire size
 CUSTOMERS = """
@@ -132,23 +61,23 @@ TAGS = {"Quote": "#1d4ed8", "Parts ordered": "#c2410c", "Waiting here": "#b91c1c
 MIDDLE = ["Waiting on parts", "In the bay", "Ready for pickup"]
 # phone, which car, column, odometer, tags, paid (none, half or full), how, services. "4 Cooper" means four Coopers in the car's size
 TICKETS = [
-    ("313-555-0111", 0, "Estimate", 41250, ["Quote"], None, None, ["4 Michelin CrossClimate2", "Mount and balance (4 tires)", "Wheel alignment"]),
-    ("313-555-0122", 0, "Estimate", 58810, ["Quote"], None, None, ["4 Goodyear", "Mount and balance (4 tires)"]),
+    ("313-555-0111", 0, "Estimate", 41250, ["Quote"], None, None, ["4 Michelin CrossClimate2", *["Mount and balance (1 tire)"] * 4, "Wheel alignment"]),
+    ("313-555-0122", 0, "Estimate", 58810, ["Quote"], None, None, ["4 Goodyear", *["Mount and balance (1 tire)"] * 4]),
     ("734-555-0138", 0, "Estimate", 47390, [], None, None, ["Front brake pads", "Tire rotation"]),
-    ("248-555-0135", 0, "Estimate", 52940, ["Call customer"], None, None, ["2 Hankook", "Mount and balance (2 tires)"]),
-    ("313-555-0115", 1, "Waiting on parts", 63120, ["Parts ordered"], "half", "CARD", ["4 Bridgestone", "Mount and balance (4 tires)"]),
-    ("586-555-0128", 0, "Waiting on parts", 39870, ["Parts ordered", "Fleet"], "half", "CARD", ["4 Falken", "Mount and balance (4 tires)", "Wheel alignment"]),
-    ("734-555-0114", 0, "In the bay", 61480, ["Waiting here"], None, None, ["2 Continental", "Mount and balance (2 tires)", "Tire rotation"]),
+    ("248-555-0135", 0, "Estimate", 52940, ["Call customer"], None, None, ["2 Hankook", *["Mount and balance (1 tire)"] * 2]),
+    ("313-555-0115", 1, "Waiting on parts", 63120, ["Parts ordered"], "half", "CARD", ["4 Bridgestone Turanza", *["Mount and balance (1 tire)"] * 4]),
+    ("586-555-0128", 0, "Waiting on parts", 39870, ["Parts ordered", "Fleet"], "half", "CARD", ["4 Falken", *["Mount and balance (1 tire)"] * 4, "Wheel alignment"]),
+    ("734-555-0114", 0, "In the bay", 61480, ["Waiting here"], None, None, ["2 Continental", *["Mount and balance (1 tire)"] * 2, "Tire rotation"]),
     ("313-555-0120", 0, "In the bay", 44205, [], None, None, ["Synthetic oil change (5 qt)", "Rotate and rebalance", "Cabin air filter"]),
     ("313-555-0118", 0, "In the bay", 71660, ["Waiting here"], None, None, ["TPMS sensor replacement", "Flat repair"]),
     ("734-555-0116", 0, "Ready for pickup", 88430, ["Call customer"], "full", "CARD", ["Wheel alignment"]),
     ("248-555-0117", 0, "Ready for pickup", 56075, ["Call customer"], None, None, ["4 Bridgestone Blizzak", "Seasonal changeover (tires off rims)"]),
     ("586-555-0123", 0, "Ready for pickup", 69340, [], None, None, ["Battery replacement"]),
-    ("586-555-0119", 0, "Invoice", 38715, [], "full", "CARD", ["4 Cooper", "Mount and balance (4 tires)"]),
-    ("313-555-0112", 0, "Invoice", 82190, [], "full", "CARD", ["4 Michelin", "Mount and balance (4 tires)", "Wheel alignment"]),
+    ("586-555-0119", 0, "Invoice", 38715, [], "full", "CARD", ["4 Cooper", *["Mount and balance (1 tire)"] * 4]),
+    ("313-555-0112", 0, "Invoice", 82190, [], "full", "CARD", ["4 Michelin", *["Mount and balance (1 tire)"] * 4, "Wheel alignment"]),
     ("734-555-0126", 0, "Invoice", 54020, [], "full", "CASH", ["Flat repair"]),
     ("313-555-0127", 0, "Invoice", 33580, [], "full", "CASH", ["Synthetic oil change (5 qt)", "Tire rotation"]),
-    ("248-555-0129", 0, "Invoice", 49905, [], "full", "CARD", ["2 Cooper", "Mount and balance (2 tires)"]),
+    ("248-555-0129", 0, "Invoice", 49905, [], "full", "CARD", ["2 Cooper", *["Mount and balance (1 tire)"] * 2]),
     ("313-555-0139", 0, "Invoice", 66310, [], "full", "CARD", ["Brake inspection", "Wiper blades (pair)"]),
 ]
 
@@ -203,13 +132,11 @@ class App:
 
 
 def add_inventory(app):
-    wanted = [(f"{size} {name}", *numbers) for size, name, *numbers in rows(TIRES)] + [tuple(r) for r in rows(PARTS)]
     have = {item["name"] for item in app.get("/inventory")}
-    missing = [item for item in wanted if item[0] not in have]
-    for name, cost, price, quantity, low, high in missing:
-        app.post("/inventory", {"name": name, "cost": Decimal(cost), "price": Decimal(price), "quantity": int(quantity),
-                                "minQty": int(low), "maxQty": int(high)})
-    print(f"Inventory: added {len(missing)} of {len(wanted)}")
+    missing = [name for name in STOCK if name not in have]
+    for name in missing:
+        app.post("/inventory", {"name": name, **STOCK[name]})
+    print(f"Inventory: added {len(missing)} of {len(STOCK)}")
     return {item["name"]: item for item in app.get("/inventory")}
 
 
@@ -233,6 +160,32 @@ def add_canned_services(app, stock):
     if missing:
         app.post("/services", {"services": current + missing})
     print(f"Canned services: added {len(missing)} of {len(CANNED)}")
+
+
+def replace_stock(app, items, services):
+    """Leaves the shop with exactly the inventory and canned services in catalog.py."""
+    backup = Path.home() / f"treadbay-backup-{datetime.now():%Y-%m-%d-%H%M%S}.json"
+    backup.write_text(json.dumps({"inventory": items, "services": services}, indent=1), encoding="utf-8")
+    print(f"The old lists are saved in {backup}")
+
+    # an old item that is also in the new list is updated instead, so tickets that use it stay linked to it
+    kept = {}
+    for item in items:
+        if item["name"] in STOCK:
+            kept.setdefault(item["name"], item["id"])
+    for number, (name, details) in enumerate(STOCK.items(), 1):
+        app.post("/inventory", {"id": kept.get(name), "name": name, **details})
+        if number % 50 == 0:
+            print(f"  {number} of {len(STOCK)} items")
+    stock = {item["name"]: item for item in app.get("/inventory")
+             if item["id"] in kept.values() or item["id"] not in {old["id"] for old in items}}
+    app.post("/services", {"services": [{"name": name, "items": json.dumps(build_items(parts, stock))} for name, parts in CANNED.items()]})
+
+    # last, so stopping halfway never leaves the shop empty
+    for item in items:
+        if item["id"] not in kept.values():
+            app.post(f"/inventory/{item['id']}/delete")
+    print(f"Inventory: now {len(app.get('/inventory'))} items. Canned services: now {len(app.get('/services'))}.")
 
 
 def add_customers(app):
@@ -309,9 +262,11 @@ def add_tickets(app, people, stock):
 
 
 def main():
-    if len(sys.argv) > 2 or sys.argv[1:] in (["-h"], ["--help"]):
+    replacing = "--replace-stock" in sys.argv
+    addresses = [a for a in sys.argv[1:] if a != "--replace-stock"]
+    if len(addresses) > 1 or any(a.startswith("-") for a in addresses):
         sys.exit(__doc__)
-    app = App(sys.argv[1] if len(sys.argv) == 2 else "https://treadbay.alisadco.com")
+    app = App(addresses[0] if addresses else "https://treadbay.alisadco.com")
     email = input("Email: ").strip()
     password = getpass.getpass("Password (stays hidden while you type): ")
     try:
@@ -319,9 +274,18 @@ def main():
         shop = next((s for s in me["shops"] if s["id"] == me["defaultShopId"]), None)
         if not shop:
             sys.exit("This account has no shop selected. Create or pick one in TreadBay first.")
+        app.shop = shop["id"]
+        if replacing:
+            items, services = app.get("/inventory"), app.get("/services")
+            print(f'This removes ALL {len(items)} inventory items and {len(services)} canned services from "{shop["name"]}" at {app.address},')
+            print(f"and puts in {len(STOCK)} made-up items and {len(CANNED)} canned services. Customers, tickets and payments stay.")
+            if input("Type replace to go ahead: ").strip().lower() != "replace":
+                sys.exit("Nothing was changed.")
+            replace_stock(app, items, services)
+            print("Done. Refresh TreadBay to see it.")
+            return
         if input(f'Add demo data to the shop "{shop["name"]}" at {app.address}? Type yes: ').strip().lower() != "yes":
             sys.exit("Nothing was added.")
-        app.shop = shop["id"]
         stock = add_inventory(app)
         add_canned_services(app, stock)
         add_tickets(app, add_customers(app), stock)
