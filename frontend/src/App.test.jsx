@@ -289,6 +289,40 @@ it('shows only a notice when the shop was turned off, until it is back on', asyn
   expect(await screen.findByText('+ New ticket')).toBeTruthy()
 })
 
+it('lets the owner of a turned-off shop back in with a new code', async () => {
+  withShop({ turnedOff: true })
+  render(<App />)
+  fireEvent.click(await screen.findByText('Enter a code'))
+  type(/^Registration code/, 'ABCD-EFGH-JKLM')
+  server.refuse('POST /registration-code', 400, 'That registration code has already been used.')
+  click('Use code')
+  expect(await screen.findByText('That registration code has already been used.')).toBeTruthy()
+  expect(screen.getByText('Tires is turned off')).toBeTruthy()
+  server.replies['POST /registration-code'] = () => { withShop({ turnedOff: false }) }
+  click('Use code')
+  expect(await screen.findByText('+ New ticket')).toBeTruthy()
+  expect(server.sent('/registration-code').at(-1)).toEqual({ code: 'ABCD-EFGH-JKLM' })
+})
+
+it('lets someone leave a turned-off shop for one that works', async () => {
+  const [first] = me().shops
+  const shops = [{ ...first, role: 'TECH', turnedOff: true }, { ...first, id: 2, name: 'Second' }]
+  server.replies['GET /api/auth/me'] = me({ shops })
+  server.replies['GET /api/shops/2/board'] = { columns: [], placements: [] }
+  server.replies['GET /api/shops/2/tickets'] = []
+  render(<App />)
+  expect(await screen.findByText(/The shop’s owner can contact TreadBay/)).toBeTruthy()
+  expect(screen.queryByText('Enter a code')).toBeNull() // only the owner can
+  server.refuse('POST /api/shops/2/default', 500)
+  type('Current shop', '2')
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not switch shops')
+  server.replies['POST /api/shops/2/default'] = () => { server.replies['GET /api/auth/me'] = me({ defaultShopId: 2, shops }) }
+  await until(() => expect(screen.getByLabelText('Current shop').disabled).toBe(false))
+  type('Current shop', '2')
+  expect(await screen.findByText('+ New ticket')).toBeTruthy()
+  expect(screen.getByText('Second')).toBeTruthy()
+})
+
 it('notices while it is open that the shop was turned off, without following other screens', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setInterval', 'clearInterval'] })
   try {

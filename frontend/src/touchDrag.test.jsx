@@ -66,6 +66,40 @@ describe('dragging with a finger', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('scrolls the board while the finger rests near an edge, faster the closer it is', () => {
+    const board = document.querySelector('.board')
+    const list = column('Working').querySelector('.board-list')
+    const area = (element, sizes, style) => {
+      Object.entries(sizes).forEach(([key, value]) => Object.defineProperty(element, key, { value }))
+      Object.assign(element.style, style)
+      element.getBoundingClientRect = () => ({ left: 0, right: 400, top: 0, bottom: 400 })
+    }
+    area(board, { scrollWidth: 2000, clientWidth: 400 }, { overflowX: 'auto' })
+    area(list, { scrollHeight: 2000, clientHeight: 400 }, { overflowY: 'auto' })
+    document.elementFromPoint = () => list
+    // how far a moment with the finger here scrolls the board sideways and the list down
+    const scrolled = (x, y) => {
+      board.scrollLeft = list.scrollTop = 500
+      fireEvent.touchMove(card(), at(x, y))
+      wait(100)
+      return [board.scrollLeft - 500, list.scrollTop - 500]
+    }
+    fireEvent.touchStart(card(), at(200, 200))
+    wait(400)
+    expect(scrolled(200, 200)).toEqual([0, 0]) // the middle
+    const [near] = scrolled(360, 200)
+    const [nearer] = scrolled(395, 200)
+    expect(near).toBeGreaterThan(0)
+    expect(nearer).toBeGreaterThan(near)
+    expect(scrolled(5, 200)[0]).toBeLessThan(0)
+    expect(scrolled(200, 395)[1]).toBeGreaterThan(0)
+    expect(scrolled(200, 5)[1]).toBeLessThan(0)
+    fireEvent.touchEnd(card(), lifted)
+    const end = board.scrollLeft
+    wait(100)
+    expect(board.scrollLeft).toBe(end) // and it stops
+  })
+
   it('does not start from a button', () => {
     const button = card().appendChild(document.createElement('button'))
     fireEvent.touchStart(button, at(10, 10))

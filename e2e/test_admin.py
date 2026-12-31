@@ -54,6 +54,15 @@ def test_the_admin_runs_a_shop_from_code_to_shut_off(app):
     app.see("+ New ticket")
     assert app.api("GET", "/api/auth/me")["email"] == owner
 
+    # a new code opens it again too, without the admin
+    app.admin.send(f"/api/admin/shops/{app.shop}/turn", {"off": True})
+    app.reload()
+    app.see("Northside Tire is turned off")
+    app.click("Enter a code")
+    app.fill("Registration code", app.admin.code())
+    app.click("Use code")
+    app.see("+ New ticket")
+
 
 def test_the_admin_keeps_notes_on_a_shop(app):
     session = next(c.value for c in app.admin.cookies if c.name == "JSESSIONID")

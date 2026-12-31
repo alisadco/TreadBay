@@ -1,5 +1,7 @@
 import pytest
 from selenium.webdriver import ActionChains
+from selenium.webdriver.common.actions.action_builder import ActionBuilder
+from selenium.webdriver.common.actions.pointer_input import PointerInput
 
 
 @pytest.fixture
@@ -71,6 +73,22 @@ def test_drag_a_ticket_with_a_finger(board):
     board.not_see("Grand total")  # letting go doesn't open the ticket
     board.touch_drag(board.card(two), board.column("Working"), y=200, hold=0)  # a swipe
     shows(board, "Estimate", [two])
+
+
+def test_a_finger_at_the_edge_scrolls_the_board(board):
+    one, two = board.tickets
+    board.post("/board", {"columns": [{"id": f"c{n}", "name": f"Step {n}"} for n in range(10)], "placements": []})
+    board.reload()
+    card = board.card(one)
+    area = board.driver.find_element("css selector", ".board")
+    scrolled = lambda: board.driver.execute_script("return document.querySelector('.board').scrollLeft")
+    assert scrolled() == 0
+    actions = ActionBuilder(board.driver, mouse=PointerInput("touch", "finger"), duration=300)
+    (actions.pointer_action.move_to(card, 0, 0).pointer_down().pause(0.6)
+     .move_to(area, area.size["width"] // 2 - 10, 0).pause(1.5).pointer_up())
+    actions.perform()
+    shows(board, "Estimate", [two])
+    assert scrolled() > 200
 
 
 def test_an_unpaid_ticket_cannot_go_to_invoice(board):
