@@ -33,16 +33,34 @@ def test_drag_a_ticket_above_another(board):
     shows(board, "Estimate", [two, one])
 
 
+def lines(app):
+    """Where the line for a dragged card is, such as "drop-above 3"."""
+    return app.driver.execute_script(
+        "return [...document.querySelectorAll('.drop-above, .drop-below')].map((c) => c.className + ' ' + c.dataset.ticket)")
+
+
 def test_a_line_shows_where_a_card_lands(board):
     one, two = board.tickets
-    line = lambda: board.driver.execute_script(
-        "return [...document.querySelectorAll('.drop-above, .drop-below')].map((c) => c.className + ' ' + c.dataset.ticket)")
     (ActionChains(board.driver).move_to_element(board.card(one)).click_and_hold().move_by_offset(8, 8).pause(0.1)
      .move_to_element_with_offset(board.card(two), 0, 40).pause(0.1).move_by_offset(1, 1).pause(0.1).perform())
-    board.until(lambda: line() == [f"drop-below {two}"], "no line under the last card")
+    board.until(lambda: lines(board) == [f"drop-below {two}"], "no line under the last card")
     ActionChains(board.driver).release().perform()
     shows(board, "Estimate", [two, one])
-    assert line() == []
+    assert lines(board) == []
+
+
+def test_a_line_shows_where_a_finger_drops_a_card(board):
+    one, two = board.tickets
+    # the finger has to go down and up in one go, so the page remembers the lines it showed in between
+    board.driver.execute_script("""
+        window.lines = []
+        new MutationObserver((changes) => changes.forEach(({ target }) => {
+          if (/^drop-/.test(target.className)) window.lines.push(target.className + ' ' + target.dataset.ticket)
+        })).observe(document.querySelector('.board'), { subtree: true, attributeFilter: ['class'] })""")
+    board.touch_drag(board.card(one), board.card(two), y=40)
+    shows(board, "Estimate", [two, one])
+    assert board.driver.execute_script("return window.lines.at(-1)") == f"drop-below {two}"
+    assert lines(board) == []
 
 
 def test_drag_a_ticket_with_a_finger(board):

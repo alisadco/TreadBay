@@ -1,3 +1,5 @@
+import process from 'node:process'
+import { daysSince } from './dates'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sum } from './money'
 import lineMath from './lineMath'
@@ -24,6 +26,25 @@ describe('money', () => {
   })
   it('keeps the billed tax rate on an invoiced ticket', () => {
     expect(lineMath({ price: 100, extra: { rate: 4 } }, [], shop, true).tax).toBe(4)
+  })
+})
+
+describe('ticket age', () => {
+  const zone = process.env.TZ
+  afterEach(() => {
+    vi.useRealTimers()
+    if (zone === undefined) delete process.env.TZ
+    else process.env.TZ = zone
+  })
+  it.each([
+    ['a 23-hour day', [2026, 2, 9], '2026-03-07', 60],
+    ['a 25-hour day', [2026, 10, 2], '2026-10-31', -60],
+  ])('counts %s as one day', (_, today, opened, change) => {
+    process.env.TZ = 'America/Detroit'
+    vi.useFakeTimers({ now: new Date(...today, 9) })
+    const [year, month, day] = opened.split('-').map(Number)
+    expect(new Date(year, month - 1, day).getTimezoneOffset() - new Date().getTimezoneOffset()).toBe(change) // the clock did change
+    expect(daysSince(opened)).toBe(2)
   })
 })
 

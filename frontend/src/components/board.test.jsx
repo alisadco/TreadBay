@@ -140,6 +140,34 @@ describe('the board', () => {
     expect(cards('Estimate')).toEqual(['#2', '#1', '#3'])
   })
 
+  // puts every card on screen 100 px under the one before it
+  const layOut = () => document.querySelectorAll('[data-ticket]').forEach((card, i) => { card.getBoundingClientRect = () => ({ top: i * 100, height: 90 }) })
+  const dropAt = (y, id) => fireEvent(column('Estimate'), Object.assign(new MouseEvent('drop', { bubbles: true, clientY: y }), drag(id)))
+  const order = (onChange) => onChange.mock.calls.at(-1)[0].placements.map((p) => p.ticketId)
+
+  it('drops under the last card on screen, above the ones that aren’t drawn yet', () => {
+    const onChange = showBoard({ tickets: Array.from({ length: 25 }, (_, i) => ({ ...ticket, id: i + 1 })) })
+    layOut()
+    dropAt(5000, 1)
+    expect(order(onChange)).toEqual([...Array.from({ length: 19 }, (_, i) => i + 2), 1, 21, 22, 23, 24, 25])
+  })
+
+  it('keeps the cards a search hides in their places', () => {
+    const onChange = showBoard({ tickets: [1, 2, 3, 4, 5].map((id) => ({ ...ticket, id })), matches: (t) => t.id % 2 === 1 })
+    expect(cards('Estimate')).toEqual(['#1', '#3', '#5'])
+    layOut()
+    dropAt(110, 5) // above #3
+    expect(order(onChange)).toEqual([1, 2, 5, 3, 4])
+  })
+
+  it('forgets the dragged card once it is in another column', () => {
+    showBoard()
+    fireEvent.dragStart(cardOf(1), drag(1))
+    fireEvent.drop(column('Working'), drag(1)) // its old card is gone, so dragend never comes
+    fireEvent.dragOver(column('Estimate')) // a file, say
+    expect(document.querySelector('.drop-above, .drop-below')).toBeNull()
+  })
+
   it('shows how old a ticket is until it is invoiced', () => {
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-') }
     showBoard({ tickets: [0, 1, 12, -1, 30].map((n, i) => ({ ...ticket, id: i + 1, date: ago(n) })), initialPlacements: [{ ticketId: 5, columnId: 'invoice' }] })

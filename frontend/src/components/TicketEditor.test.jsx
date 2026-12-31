@@ -354,6 +354,46 @@ describe('the rest of the ticket', () => {
     expect(page).not.toContain('Hidden patch') // canned services print as one line
   })
 
+  it('writes thousands with a comma, except in the box you type in', async () => {
+    server.replies['GET /tickets/1/services'] = [{ ...rotate, price: 1250 }]
+    server.replies['GET /tickets/1/payments'] = [{ id: 1, method: 'CARD', amount: 1100, date: '2026-01-02' }]
+    server.replies['GET /customers/7/messages'] = { messages: [], consent: true, configured: true, warning: '' }
+    await openTicket()
+    expect(total()).toBe('Grand total: $1,250.00')
+    expect(await screen.findByText('Deposit paid: $1,100.00, $150.00 due')).toBeTruthy()
+    click('Print')
+    await until(() => expect(printHtml).toHaveBeenCalled())
+    for (const text of ['$1,250.00', '$1,100.00']) expect(printHtml.mock.calls[0][0]).toContain(text)
+    click('Message')
+    await until(() => expect(screen.getByLabelText('Pre-made messages').disabled).toBe(false))
+    pick('Pre-made messages', '3')
+    expect(screen.getByLabelText('Message').value).toContain('is $1,250.00.')
+  })
+
+  it('fills in a large balance without a comma, which a number box would refuse', async () => {
+    server.replies['GET /tickets/1/services'] = [{ ...rotate, price: 1250 }]
+    await openTicket()
+    expect(screen.getByLabelText(/^Amount \(/).value).toBe('1250.00')
+    type(/^Amount \(/, '2000')
+    click('Record payment')
+    expect(screen.getByText('Enter an amount up to $1,250.00.')).toBeTruthy()
+  })
+
+  it('writes the estimate in an email', async () => {
+    server.replies['GET /tickets/1/services'] = [{ ...rotate, qty: 2, price: 1250 }]
+    server.replies['GET /customers/7/messages'] = { messages: [], consent: true, configured: true, warning: '' }
+    await openTicket()
+    click('Message')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { assign })
+    click('Email instead')
+    const [address, query] = assign.mock.calls[0][0].split('?')
+    expect(address).toBe('mailto:ann@example.com')
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({
+      subject: 'Estimate #1', body: 'Ticket #1\nRotate x2: $1,250.00\nTax: $0.00\nTotal: $1,250.00',
+    })
+  })
+
   it('says why printing failed', async () => {
     await openTicket()
     server.refuse('GET /profile', 500)
