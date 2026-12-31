@@ -27,7 +27,7 @@ describe('car window', () => {
   it('closes without saving when nothing changed', async () => {
     server.replies['GET /tickets'] = visits
     const { onClose, onSaved } = open({ car })
-    expect(await screen.findByText('#4, 2026-01-02: No service, $5, odo 100')).toBeTruthy()
+    expect(await screen.findByText('#4, 2026-01-02: No service, $5.00, odo 100')).toBeTruthy()
     click('Close')
     expect(onClose).toHaveBeenCalled()
     expect(onSaved).not.toHaveBeenCalled()
@@ -145,7 +145,7 @@ describe('customer window', () => {
     expect(await screen.findByText('Could not load. Try again.')).toBeTruthy()
     server.replies['GET /tickets'] = visits
     click('Customer history')
-    expect(await screen.findByText('#5, 2026-01-03: Rotate, $20')).toBeTruthy()
+    expect(await screen.findByText('#5, 2026-01-03: Rotate, $20.00')).toBeTruthy()
     expect(server.requests.at(-1).query).toBe('customerId=7')
   })
 

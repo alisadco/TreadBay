@@ -4,13 +4,14 @@ import Icon from './Icon'
 import { ticketApi } from '../api'
 import printReorder, { toReorder } from './printReorder'
 import findStock from './findStock'
+import { money } from './money'
 import { firstError, stockErrors, trimmed } from './validate'
 
 const FIELDS = [['name', 'Item name'], ['cost', 'Cost'], ['price', 'Sell price'], ['quantity', 'Stock'], ['minQty', 'Min'], ['maxQty', 'Max']]
 const EMPTY = { name: '', cost: '', price: '', quantity: '', minQty: '', maxQty: '' }
 
 export default function Inventory({ shopId }) {
-  const [rows, setRows] = useState([])
+  const [rows, setRows] = useState(null) // null while loading
   const [query, setQuery] = useState('')
   const [form, setForm] = useState(null) // the item being added or edited
   const [error, setError] = useState('')
@@ -76,7 +77,7 @@ export default function Inventory({ shopId }) {
     </form>
   )
 
-  const shown = findStock(rows, query)
+  const shown = findStock(rows ?? [], query)
 
   return (
     <div className="stack">
@@ -96,8 +97,8 @@ export default function Inventory({ shopId }) {
         {shown.map((r) => (form?.id === r.id ? editor() : (
           <div key={r.id} className="stock-row">
             <span>{r.name}</span>
-            <span>${Number(r.cost).toFixed(2)}</span>
-            <span>${Number(r.price).toFixed(2)}</span>
+            <span>{money(r.cost)}</span>
+            <span>{money(r.price)}</span>
             <span className={Number(r.quantity) < Number(r.minQty) ? 'badge low' : ''}>{r.quantity}</span>
             <span>{r.minQty}</span>
             <span>{r.maxQty}</span>
@@ -107,7 +108,8 @@ export default function Inventory({ shopId }) {
             </span>
           </div>
         )))}
-        {shown.length === 0 && <p className="empty">{rows.length ? 'No items match.' : 'No items yet.'}</p>}
+        {!rows && !error && <p className="empty">Loading…</p>}
+        {rows && shown.length === 0 && <p className="empty">{rows.length ? 'No items match.' : 'No items yet.'}</p>}
       </div>
     </div>
   )

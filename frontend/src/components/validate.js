@@ -1,3 +1,5 @@
+import { money as dollars } from './money'
+
 // The same rules as the API, so problems show up before anything is sent.
 // Each rule takes a value and returns what is wrong with it, or ''.
 const text = (value) => String(value ?? '').trim()
@@ -171,6 +173,6 @@ export const columnProblem = (name, columns) => {
 
 export const paymentProblem = (amount, balance) => {
   const n = Number(amount)
-  if (!(n > 0 && n <= balance)) return `Enter an amount up to $${balance.toFixed(2)}.`
+  if (!(n > 0 && n <= balance)) return `Enter an amount up to ${dollars(balance)}.`
   return firstError(check({ amount: ['Amount', money] })({ amount }))
 }

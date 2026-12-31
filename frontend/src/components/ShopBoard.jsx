@@ -124,6 +124,9 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
 />
         </Window>
       )}
+      {words && shown.length === 0 && (
+        <p className="empty" role="status">No tickets match “{query.trim()}”. <button className="link" type="button" onClick={() => setQuery('')}>Clear search</button></p>
+      )}
       <TicketBoard key={version} tickets={tickets} notes={notes} matches={(t) => shown.includes(t)} initialColumns={board.columns} initialPlacements={board.placements}
         onChange={save} onTags={saveTags} onOpen={(t) => setOpenId(t.id)} />
     </>

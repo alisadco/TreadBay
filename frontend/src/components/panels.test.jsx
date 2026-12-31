@@ -95,10 +95,19 @@ describe('inventory', () => {
     await until(() => expect(screen.getByRole('alert').textContent).toContain('Could not load'))
   })
 
+  it('says it is loading, not that there are no items', async () => {
+    render(<Inventory shopId={1} />)
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('No items yet.')).toBeNull()
+    await screen.findByText('Tire')
+    expect(screen.queryByText('Loading…')).toBeNull()
+  })
+
   it('says when it can’t be loaded', async () => {
     server.refuse('GET /inventory', 500)
     render(<Inventory shopId={1} />)
     expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.queryByText(/Loading|No items/)).toBeNull()
   })
 })
 
@@ -130,7 +139,8 @@ describe('services', () => {
     await open()
     fireEvent.click(screen.getAllByLabelText('Expand')[1])
     type('Item name', '')
-    expect((await screen.findByRole('status')).textContent).toBe('Not saved yet. Item name is required.')
+    expect((await screen.findByText('Not saved yet. Item name is required.')).getAttribute('role')).toBe('alert')
+    expect(screen.queryByRole('status')).toBeNull()
     expect(server.sent('/services')).toHaveLength(0)
   })
 
@@ -140,9 +150,34 @@ describe('services', () => {
     click('Duplicate service')
     await until(() => expect(saved()?.map((s) => s.name)).toEqual(['Four tires', 'Four tires (copy)', 'Flat repair']))
     click('Delete service')
+    decide('Delete Four tires (copy)?', false)
+    expect(screen.getAllByLabelText('Service name')).toHaveLength(3)
+    click('Delete service')
+    decide('Delete Four tires (copy)?')
     await until(() => expect(saved()).toHaveLength(2))
     type('Search service', 'flat')
     expect(screen.getAllByLabelText('Service name')).toHaveLength(1)
+    type('Search service', 'zzz')
+    expect(screen.getByText('No services match.')).toBeTruthy()
+  })
+
+  it('deletes an empty new service without asking', async () => {
+    await open()
+    click('New service')
+    click('Delete service')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.getAllByLabelText('Service name')).toHaveLength(2)
+  })
+
+  it('shows a failed save as an error until one works', async () => {
+    await open()
+    server.refuse('POST /services', 500)
+    fireEvent.change(screen.getByDisplayValue('Four tires'), { target: { value: 'Tires' } })
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
+    server.replies['POST /services'] = undefined
+    fireEvent.change(screen.getByDisplayValue('Tires'), { target: { value: 'New tires' } })
+    expect((await screen.findByRole('status')).textContent).toBe('Saved.')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('works out labor hours from a charge', async () => {

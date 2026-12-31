@@ -14,7 +14,7 @@ import Icon from './Icon'
 import ServiceSearch from './ServiceSearch'
 import Fitment from './Fitment'
 import Items from './Items'
-import { cents, sum } from './money'
+import { cents, money, sum } from './money'
 import describe from './describe'
 import { MAX_QTY, MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
 
@@ -165,7 +165,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   }
 
   function send() {
-    const text = [`Ticket #${ticket.id}`, ...named.map((l, i) => `${l.name}${l.qty > 1 ? ` x${l.qty}` : ''}: $${maths[i].net.toFixed(2)}`), `Tax: $${tax.toFixed(2)}`, `Total: $${total.toFixed(2)}`]
+    const text = [`Ticket #${ticket.id}`, ...named.map((l, i) => `${l.name}${l.qty > 1 ? ` x${l.qty}` : ''}: ${money(maths[i].net)}`), `Tax: ${money(tax)}`, `Total: ${money(total)}`]
     window.location.assign(`mailto:${customer?.email ?? ''}?subject=${encodeURIComponent(`Estimate #${ticket.id}`)}&body=${encodeURIComponent(text.join('\n'))}`)
   }
 
@@ -305,8 +305,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
               }}>×</button>
             </div>
             <FieldError>{nameless(line) ? 'Name this service to save it.' : firstError(errors)}</FieldError>
-            {line.qty > 1 && <small>{line.qty} × ${(Number(line.price) || 0).toFixed(2)} = ${math.extra.base.toFixed(2)}</small>}
-            {math.adjust !== 0 && <small>{math.adjust < 0 ? 'Discount' : 'Surcharge'} ${Math.abs(math.adjust).toFixed(2)}, now ${math.net.toFixed(2)}</small>}
+            {line.qty > 1 && <small>{line.qty} × {money(line.price)} = {money(math.extra.base)}</small>}
+            {math.adjust !== 0 && <small>{math.adjust < 0 ? 'Discount' : 'Surcharge'} {money(Math.abs(math.adjust))}, now {money(math.net)}</small>}
             {open && (
               <>
                 <Items blockEmpty items={items} stock={stock} onChange={(next) => setItems(i, next)} />
@@ -332,9 +332,9 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       </div>
       <aside className="stack">
         <section className="box">
-          <div className="money-row">Subtotal: <b>${cents(total - tax).toFixed(2)}</b></div>
-          <div className="money-row">Tax: <b>${tax.toFixed(2)}</b></div>
-          <div className="money-row grand">Grand total: <b>${total.toFixed(2)}</b></div>
+          <div className="money-row">Subtotal: <b>{money(cents(total - tax))}</b></div>
+          <div className="money-row">Tax: <b>{money(tax)}</b></div>
+          <div className="money-row grand">Grand total: <b>{money(total)}</b></div>
         </section>
         <Payments api={api} ticketId={ticket.id} total={total} beforePay={persist}
           onChange={(paidSum) => { setPaid(paidSum); setError(''); onChanged() }} />

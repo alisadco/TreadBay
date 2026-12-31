@@ -1,5 +1,6 @@
 import { escape, printHtml } from './printHtml'
-const money = (n) => `$${Number(n || 0).toFixed(2)}`
+import { money } from './money'
+
 const row = (label, amount, cls = '') => `<tr class="${cls}"><td>${label}</td><td>${amount}</td></tr>`
 const KINDS = { part: 'Part', labor: 'Labor', misc: 'Misc' }
 

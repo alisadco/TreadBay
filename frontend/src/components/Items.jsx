@@ -1,5 +1,5 @@
 import { FieldError } from './fields'
-import { sum } from './money'
+import { money, sum } from './money'
 import { firstError, itemErrors } from './validate'
 
 const KINDS = { part: ['Part', 'Qty', 'Price'], labor: ['Labor', 'Hours', 'Rate'], misc: ['Misc', 'Qty', 'Price'] }
@@ -42,7 +42,7 @@ export default function Items({ items, stock, onChange, blockEmpty }) {
                 <td>{number(item, n, 'qty', KINDS[item.kind][1])}</td>
                 <td>{number(item, n, 'price', KINDS[item.kind][2])}</td>
                 <td>{item.kind === 'labor' && number(item, n, 'charge', 'Charge')}</td>
-                <td>${sum([item]).toFixed(2)}</td>
+                <td>{money(sum([item]))}</td>
                 <td className="move">
                   <button className="btn-icon" type="button" aria-label="Move up" disabled={n === 0} onClick={() => move(n, n - 1)}>↑</button>
                   <button className="btn-icon" type="button" aria-label="Move down" disabled={n === items.length - 1} onClick={() => move(n, n + 1)}>↓</button>

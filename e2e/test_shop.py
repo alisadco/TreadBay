@@ -78,6 +78,7 @@ def test_services(app):
     app.click("Duplicate service")
     app.until(lambda: [s["name"] for s in app.get("/services")] == ["Two tires", "Two tires (copy)"], "the copy was not saved")
     app.click("Delete service")
+    app.answer("Delete Two tires (copy)?")
     app.until(lambda: [s["name"] for s in app.get("/services")] == ["Two tires"], "it was not deleted")
     app.reload()
     app.open("Services")

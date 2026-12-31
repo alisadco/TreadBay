@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ask from './ask'
 import Window, { WindowHead } from './Window'
 import { Field } from './fields'
+import { money } from './money'
 import describe from './describe'
 import useErrors from './useErrors'
 import { customerErrors, firstError, trimmed } from './validate'
@@ -90,7 +91,7 @@ export default function CustomerWindow({ api, customer, prefill, onSaved, onAddC
               <button className="btn-small" type="button" onClick={() => attempt(async () =>
                 setHistory(await api.history('customerId', customer.id)))}>Customer history</button>
             </div>
-            {history?.map((r) => <p className="list-row" key={r.id}>#{r.id}, {r.date}: {r.service || 'No service'}, ${r.price}</p>)}
+            {history?.map((r) => <p className="list-row" key={r.id}>#{r.id}, {r.date}: {r.service || 'No service'}, {money(r.price)}</p>)}
           </section>
         )}
 

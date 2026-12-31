@@ -26,7 +26,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Drag tickets between and within columns
 - Reorder columns, and delete empty ones, from the Shops window
 - Search by name, phone, vehicle, plate, service or ticket number
-- Colored tags and service counts on cards
+- Colored tags, service counts and the ticket's age on cards
 
 **Notes on tickets**
 - A chat on each ticket for the people in the shop; customers never see it and it is never printed

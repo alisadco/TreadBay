@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ask from './ask'
+import { money } from './money'
 import { paymentProblem } from './validate'
 
 export default function Payments({ api, ticketId, total, beforePay, onChange }) {
@@ -43,14 +44,14 @@ export default function Payments({ api, ticketId, total, beforePay, onChange }) 
   }
 
   const status = total > 0 && balance === 0 ? 'Paid in full'
-    : paid > 0 ? `Deposit paid: $${paid.toFixed(2)}, $${balance.toFixed(2)} due` : 'Unpaid'
+    : paid > 0 ? `Deposit paid: ${money(paid)}, ${money(balance)} due` : 'Unpaid'
 
   return (
     <section className="box payments">
       <div className="bar"><h3>Payment</h3><span className={total > 0 && balance === 0 ? 'badge good' : 'badge'}>{status}</span></div>
       {payments.map((p) => (
         <div key={p.id} className="list-row">
-          <span>{p.date}, {p.method === 'CARD' ? 'Card' : 'Cash'}, ${Number(p.amount).toFixed(2)}</span>
+          <span>{p.date}, {p.method === 'CARD' ? 'Card' : 'Cash'}, {money(p.amount)}</span>
           <button className="btn-small btn-danger" type="button" disabled={busy} onClick={() => ask('Remove this payment record?', 'Remove',
             () => change(() => api.removePayment(ticketId, p.id)))}>Remove</button>
         </div>

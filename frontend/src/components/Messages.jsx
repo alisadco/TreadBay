@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { WindowHead } from './Window'
+import { money } from './money'
 
 const PREMADE = [
   ['Car is ready', 'your {car} is ready for pick up.'],
@@ -29,7 +30,7 @@ export default function Messages({ api, customer, car, total, shopName, onEmail,
 
   function premade(i) {
     const first = customer.firstName || customer.name.split(' ')[0]
-    const body = PREMADE[i][1].replace('{car}', car).replace('{total}', `$${total.toFixed(2)}`)
+    const body = PREMADE[i][1].replace('{car}', car).replace('{total}', money(total))
     // the first text to a customer says how to opt out
     const stop = data.messages.some((m) => !m.inbound) ? '' : ' Reply STOP to opt out.'
     setText(`Hi ${first}, ${body} - ${shopName}${stop}`)

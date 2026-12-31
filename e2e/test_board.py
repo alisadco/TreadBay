@@ -1,4 +1,5 @@
 import pytest
+from selenium.webdriver import ActionChains
 
 
 @pytest.fixture
@@ -30,6 +31,18 @@ def test_drag_a_ticket_above_another(board):
     shows(board, "Estimate", [one, two])
     board.drag(board.card(two), board.card(one), y=-40)
     shows(board, "Estimate", [two, one])
+
+
+def test_a_line_shows_where_a_card_lands(board):
+    one, two = board.tickets
+    line = lambda: board.driver.execute_script(
+        "return [...document.querySelectorAll('.drop-above, .drop-below')].map((c) => c.className + ' ' + c.dataset.ticket)")
+    (ActionChains(board.driver).move_to_element(board.card(one)).click_and_hold().move_by_offset(8, 8).pause(0.1)
+     .move_to_element_with_offset(board.card(two), 0, 40).pause(0.1).move_by_offset(1, 1).pause(0.1).perform())
+    board.until(lambda: line() == [f"drop-below {two}"], "no line under the last card")
+    ActionChains(board.driver).release().perform()
+    shows(board, "Estimate", [two, one])
+    assert line() == []
 
 
 def test_drag_a_ticket_with_a_finger(board):
@@ -96,3 +109,7 @@ def test_search_and_tags(board):
     shows(board, "Estimate", [two])
     board.fill("Search tickets", f"#{one}")
     shows(board, "Estimate", [one])
+    board.fill("Search tickets", "zzz")
+    board.see("No tickets match “zzz”.")
+    board.click("Clear search")
+    shows(board, "Estimate", [one, two])

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import ask from './ask'
 import Window, { WindowHead } from './Window'
 import { CustomerSearch, Field } from './fields'
+import { money } from './money'
 import VinScanner from './VinScanner'
 import { cleanVin, decodeVin } from './vin'
 import useErrors from './useErrors'
@@ -123,7 +124,7 @@ export default function CarWindow({ api, car, owner, odo, onPickOwner, onNewOwne
           <h3>History</h3>
           {history.length === 0 && <span>No visits yet.</span>}
           {history.map((r) => (
-            <p className="list-row" key={r.id}>#{r.id}, {r.date}: {r.service || 'No service'}, ${r.price}
+            <p className="list-row" key={r.id}>#{r.id}, {r.date}: {r.service || 'No service'}, {money(r.price)}
               {r.odoIn != null && `, odo ${r.odoIn}`}</p>
           ))}
         </section>

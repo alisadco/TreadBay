@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import findStock from './findStock'
+import { money } from './money'
 
 const availability = (enoughFor) => {
   if (enoughFor === Infinity) return 'no stock needed'
@@ -46,7 +47,7 @@ export default function ServiceSearch({ services, enoughFor, onTicket, inputRef,
                 <div className="service-option" key={i}>
                   <b>{service.name}{added > 0 && <> <span className="service-count">x{added}</span></>}</b>
                   <small>{availability(count)}</small>
-                  <strong>${service.price.toFixed(2)}</strong>
+                  <strong>{money(service.price)}</strong>
                   <button className="btn-small btn-primary" type="button" aria-label={`Add ${service.name}`} disabled={count < 1}
                     onClick={() => onAdd(service)}>Add</button>
                 </div>

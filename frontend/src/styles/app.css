@@ -54,7 +54,11 @@
 .count { padding: 0 .5rem; border-radius: 999px; background: #dce0e8; font-size: .85rem; font-weight: 650; }
 .board-column > header small { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .board-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .6rem; padding: .35rem .6rem .75rem; overflow-y: auto; scrollbar-width: thin; }
-.board-list > div { flex-shrink: 0; cursor: pointer; border-radius: var(--radius); }
+.board-list > div { position: relative; flex-shrink: 0; cursor: pointer; border-radius: var(--radius); }
+/* the line where a dragged card would land; it takes no room, so the cards don't jump */
+.board-list > :is(.drop-above, .drop-below)::after { content: ''; position: absolute; inset-inline: 0; height: 3px; border-radius: 3px; background: var(--brand); pointer-events: none; }
+.board-list > .drop-above::after { top: -.35rem; }
+.board-list > .drop-below::after { bottom: -.35rem; }
 .board-add { flex: 0 0 16rem; align-self: flex-start; }
 button.board-add { min-height: 3rem; border-style: dashed; background: none; color: var(--muted); }
 
@@ -63,6 +67,7 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .board-list > div:hover .ticket { border-color: var(--line-strong); box-shadow: var(--shadow-lifted); }
 .ticket header, .ticket footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .ticket header { font-size: .85rem; font-weight: 600; color: var(--muted); }
+.ticket-age { margin-right: auto; font-weight: 400; }
 .plate { padding: 0 .45rem; border: 1px solid var(--line-strong); border-radius: 4px; color: var(--ink); font-size: .8rem; letter-spacing: .04em; }
 .ticket h3, .ticket-service { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ticket h3 { line-height: 1.35; }

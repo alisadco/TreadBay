@@ -119,6 +119,33 @@ describe('the board', () => {
     expect(marked()).toBe(false)
   })
 
+  it('draws a line where a dragged card would land, and it lands there', () => {
+    const tickets = [1, 2, 3].map((id) => ({ ...ticket, id }))
+    showBoard({ tickets })
+    tickets.forEach(({ id }, i) => { cardOf(id).getBoundingClientRect = () => ({ top: i * 100, height: 90 }) })
+    const over = (y, target = column('Estimate')) => fireEvent(target, new MouseEvent('dragover', { bubbles: true, clientY: y }))
+    const line = () => [1, 2, 3].filter((id) => cardOf(id).className).map((id) => `${cardOf(id).className} ${id}`)
+    over(10)
+    expect(line()).toEqual([]) // something that isn't a card
+    fireEvent.dragStart(cardOf(1), drag(1))
+    over(20, cardOf(1))
+    expect(line()).toEqual([])
+    over(195) // the gap between two cards
+    expect(line()).toEqual(['drop-above 3'])
+    over(290)
+    expect(line()).toEqual(['drop-below 3'])
+    over(195)
+    fireEvent(column('Estimate'), Object.assign(new MouseEvent('drop', { bubbles: true, clientY: 195 }), drag(1)))
+    expect(line()).toEqual([])
+    expect(cards('Estimate')).toEqual(['#2', '#1', '#3'])
+  })
+
+  it('shows how old a ticket is until it is invoiced', () => {
+    const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-') }
+    showBoard({ tickets: [0, 1, 12, -1, 30].map((n, i) => ({ ...ticket, id: i + 1, date: ago(n) })), initialPlacements: [{ ticketId: 5, columnId: 'invoice' }] })
+    expect([1, 2, 3, 4, 5].map((id) => cardOf(id).querySelector('.ticket-age')?.textContent)).toEqual(['Today', '1 day', '12 days', 'Today', undefined])
+  })
+
   it('summarizes a ticket on its card', () => {
     showBoard({ tickets: [{ ...ticket, paid: 5 }, other, { ...ticket, id: 3, customerName: null, service: null, services: [], price: null }] })
     expect(screen.getByText('Deposit $5.00')).toBeTruthy()
@@ -143,6 +170,11 @@ describe('the shop’s board', () => {
     expect(cards('Estimate')).toEqual(['#1'])
     type('Search tickets', 'BOB')
     expect(cards('Estimate')).toEqual(['#2'])
+    expect(screen.queryByText(/No tickets match/)).toBeNull()
+    type('Search tickets', 'zzz')
+    expect(screen.getByText(/No tickets match “zzz”/)).toBeTruthy()
+    click('Clear search')
+    expect(cards('Estimate')).toEqual(['#1', '#2'])
   })
 
   it('creates and opens a ticket', async () => {

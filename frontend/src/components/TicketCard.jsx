@@ -1,5 +1,6 @@
 import CardTags from './CardTags'
 import Icon from './Icon'
+import { days, daysSince } from './dates'
 import { money } from './money'
 
 const CAR_COLORS = {
@@ -14,15 +15,17 @@ function groupServices(services) {
   return [...counts]
 }
 
-export default function TicketCard({ id, car, customerName, phone, services: lines = [], price, plate, tags = [], paid = 0, notes, onTags }) {
+export default function TicketCard({ id, car, customerName, phone, services: lines = [], price, plate, tags = [], paid = 0, date, notes, onTags }) {
   const paint = CAR_COLORS[car?.split(' ')[0]]
 
+  const age = date ? daysSince(date) : null
   const services = groupServices(lines)
 
   return (
     <article className="ticket">
       <header>
         <span>#{id}</span>
+        {age !== null && <span className="ticket-age" title={`Ticket opened ${date}`}>{age ? days(age) : 'Today'}</span>}
         {plate && <span className="plate">{plate}</span>}
       </header>
       <h3 title={car}>
