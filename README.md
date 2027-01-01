@@ -11,7 +11,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Reset a forgotten password with a link by email, or one the site admin makes
 - Create, join, switch and leave shops
 - Owner, manager and tech roles: whoever creates a shop owns it, and anyone who joins with the code starts as a tech
-- Owners see everyone in the shop, set their roles, remove people and change the join code (removing someone changes it too); techs can't see Reports or delete tickets
+- Owners see everyone in the shop, set their roles, remove people and change the join code (removing someone changes it too); techs can't see Reports, delete tickets, or void or refund payments
 - Font size setting
 
 **Selling it to other shops**
@@ -25,6 +25,8 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Custom columns, plus built-in Estimate and Invoice
 - Drag tickets between and within columns
 - Reorder columns, and delete empty ones, from the Shops window
+- Two people can work at once: a move only changes that ticket, and everyone's board catches up within 30 seconds
+- An edit made from an older copy of a ticket is refused with a message, instead of overwriting someone else's
 - Search by name, phone, vehicle, plate, service or ticket number
 - Colored tags, service counts and the ticket's age on cards
 
@@ -46,6 +48,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 - Canned service search on a ticket, by name or tire size, with prices and how many the stock covers; the list stays open, and each tap on **Add** raises the quantity by one
 - A4 receipts
 - Card and cash payment records, including deposits
+- A payment history that can't be deleted: owners and managers void mistakes and record refunds, with who, when and why
 - Only fully paid tickets can move to Invoice
 
 **Inventory**
@@ -64,7 +67,7 @@ A shop management app for tire shops: track each job from estimate to invoice.
 
 **Payments**
 - [ ] Card processing through a provider such as Stripe or Square (never store card numbers)
-- [ ] Refunds and voids
+- [x] Refunds and voids (as records; the app doesn't move money)
 - [x] Sales tax, fees and discounts
 
 **Messaging**
