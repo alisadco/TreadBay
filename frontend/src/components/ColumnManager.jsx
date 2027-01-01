@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import ask from './ask'
-import { getBoard, getTickets, saveBoard } from '../api'
+import { deleteColumn, getBoard, getTickets, moveColumn } from '../api'
 
 export default function ColumnManager({ shopId, onChanged }) {
   const [board, setBoard] = useState(null)
@@ -11,11 +11,28 @@ export default function ColumnManager({ shopId, onChanged }) {
     getBoard(shopId).then(setBoard).catch((e) => setError(e.message))
   }, [shopId])
 
+  async function load() {
+    const latest = await getBoard(shopId)
+    setBoard(latest)
+    return latest
+  }
+
+  // after a refusal, shows how the board really is
+  async function save(saving) {
+    try {
+      await saving
+      onChanged()
+    } catch (e) {
+      setError(e.message)
+      await load().catch(() => {})
+    }
+  }
+
   async function remove(column) {
     setError('')
     try {
-      const tickets = await getTickets(shopId)
-      const count = board.placements.filter((p) =>
+      const [tickets, latest] = await Promise.all([getTickets(shopId), load()])
+      const count = latest.placements.filter((p) =>
         p.columnId === column.id && tickets.some((t) => t.id === p.ticketId)).length
       if (count > 0) {
         setError(`Move the ${count} ticket(s) out of “${column.name}” before deleting it.`)
@@ -27,35 +44,16 @@ export default function ColumnManager({ shopId, onChanged }) {
     }
   }
 
-  async function removeEmpty(column) {
-    try {
-      const next = {
-        columns: board.columns.filter((c) => c.id !== column.id),
-        placements: board.placements.filter((p) => p.columnId !== column.id),
-      }
-      await saveBoard(shopId, next)
-      setBoard(next)
-      onChanged()
-    } catch (e) {
-      setError(e.message)
-    }
-  }
+  const removeEmpty = (column) => save(deleteColumn(shopId, column.id).then(load))
 
   // moves the column at position "from" to position "to" and saves the new order
-  async function reorder(from, to) {
+  function reorder(from, to) {
     if (from === null || from === to || to < 0 || to >= board.columns.length) return
     const columns = [...board.columns]
     columns.splice(to, 0, ...columns.splice(from, 1))
-    const next = { ...board, columns }
-    setBoard(next)
+    setBoard({ ...board, columns })
     setError('')
-    try {
-      await saveBoard(shopId, next)
-      onChanged()
-    } catch (e) {
-      setBoard(board)
-      setError(e.message)
-    }
+    save(moveColumn(shopId, columns[to].id, columns[to + 1]?.id))
   }
 
   return (

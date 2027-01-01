@@ -123,11 +123,10 @@ class TicketsIT extends ApiTest {
     void onlyPaidTicketsCanBeInvoiced() throws Exception {
         long id = addTicket(100);
         long free = addTicket();
-        saveBoard(409, List.of("invoice"), Map.of(id, "invoice"));
-        saveBoard(409, List.of("invoice"), Map.of(free, "invoice")); // nothing to pay is not the same as paid
+        move(409, id, "invoice");
+        move(409, free, "invoice"); // nothing to pay is not the same as paid
         pay(200, id, 100);
-        saveBoard(204, List.of("invoice"), Map.of(id, "invoice"));
-        saveBoard(204, List.of("invoice"), Map.of(id, "invoice", 999999L, "invoice"));
+        move(204, id, "invoice");
 
         // an invoiced ticket can't grow or lose its payments
         send(409, path(id), ticket(null, null, line("Rotate", 101)));
@@ -138,20 +137,5 @@ class TicketsIT extends ApiTest {
         assertEquals("This ticket is in Invoice. Move it to another column first, then remove the payment.", refusal);
         refusal = send(409, path(id) + "/delete").get("message").stringValue();
         assertEquals("This ticket has payments. Move it out of Invoice and remove them, then delete it.", refusal);
-    }
-
-    @Test
-    void columnsWithTicketsCanNotBeDeleted() throws Exception {
-        long id = addTicket();
-        saveBoard(204, List.of("a", "b"), Map.of(id, "a"));
-        saveBoard(409, List.of("b"), Map.of(id, "b"));
-        saveBoard(204, List.of("b", "a"), Map.of(id, "b"));
-        saveBoard(204, List.of("b"), Map.of());
-        saveBoard(204, List.of("b"), Map.of(999999L, "b"));
-        saveBoard(204, List.of("c"), Map.of()); // the ticket in it no longer exists
-        saveBoard(204, List.of("c"), Map.of(id, "c"));
-        var board = read(200, shop + "/board");
-        assertEquals("Column c", board.get("columns").get(0).get("name").stringValue());
-        assertEquals(id, board.get("placements").get(0).get("ticketId").asLong());
     }
 }

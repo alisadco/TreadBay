@@ -3,34 +3,42 @@ package com.treadbay.backend.service;
 import com.treadbay.backend.dto.BoardDto;
 import com.treadbay.backend.dto.BoardDto.ColumnDto;
 import com.treadbay.backend.dto.BoardDto.PlacementDto;
+import com.treadbay.backend.dto.MoveRequest;
 import com.treadbay.backend.model.BoardColumn;
 import com.treadbay.backend.model.BoardPlacement;
+import com.treadbay.backend.model.Ticket;
 import com.treadbay.backend.repository.BoardColumnRepository;
 import com.treadbay.backend.repository.BoardPlacementRepository;
+import com.treadbay.backend.repository.ShopRepository;
 import com.treadbay.backend.repository.TicketRepository;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Every change says only what moved, so people with an older screen can't undo each other's moves. */
 @Service
 @Transactional
 public class BoardService {
 
+    private static final String ESTIMATE = "estimate";
     private static final String INVOICE = "invoice";
+    private static final int MAX_COLUMNS = 50;
 
     private final BoardColumnRepository columns;
     private final BoardPlacementRepository placements;
     private final TicketRepository tickets;
+    private final ShopRepository shops;
     private final ShopAccess access;
 
     public BoardService(BoardColumnRepository columns, BoardPlacementRepository placements, TicketRepository tickets,
-            ShopAccess access) {
+            ShopRepository shops, ShopAccess access) {
         this.columns = columns;
         this.placements = placements;
         this.tickets = tickets;
+        this.shops = shops;
         this.access = access;
     }
 
@@ -42,16 +50,59 @@ public class BoardService {
             placements.findByKeyShopIdOrderByPosition(shopId).stream().map(PlacementDto::from).toList());
     }
 
-    public void save(Long shopId, BoardDto board, Principal principal) {
-        access.requireMember(shopId, principal);
-        List<BoardPlacement> current = placements.findByKeyShopIdOrderByPosition(shopId);
-        List<BoardColumn> removed = removedColumns(shopId, board);
-        requireNoTickets(shopId, removed, current);
-        requirePaidInvoices(shopId, board, current);
-        columns.deleteAll(removed);
-        placements.deleteAll(removedPlacements(board, current));
-        saveColumns(shopId, board.columns());
-        savePlacements(shopId, board.placements());
+    public void moveTicket(Long shopId, Long ticketId, MoveRequest move, Principal principal) {
+        startChange(shopId, principal);
+        String columnId = move.columnId();
+        if (!isBuiltIn(columnId)) requireColumn(shopId, columnId);
+        Ticket ticket = tickets.findLockedByIdAndShopId(ticketId, shopId)
+            .orElseThrow(() -> Errors.conflict("Someone else deleted this ticket."));
+        if (columnId.equals(INVOICE) && !ticket.isFullyPaid() && !isInvoiced(shopId, ticketId)) {
+            throw Errors.conflict("This ticket isn’t fully paid, so it can’t go to Invoice.");
+        }
+        List<Long> order = placements.findByKeyShopIdOrderByPosition(shopId).stream()
+            .filter(placement -> placement.getColumnId().equals(columnId))
+            .map(BoardPlacement::getTicketId).collect(Collectors.toCollection(ArrayList::new));
+        if (columnId.equals(ESTIMATE)) order.addAll(tickets.findUnplacedIds(shopId));
+        putBefore(order, ticketId, move.beforeId());
+        for (int i = 0; i < order.size(); i++) placements.save(new BoardPlacement(shopId, order.get(i), columnId, i));
+    }
+
+    public void addColumn(Long shopId, ColumnDto column, Principal principal) {
+        startChange(shopId, principal);
+        List<BoardColumn> current = columns.findByKeyShopIdOrderByPosition(shopId);
+        String name = column.name().trim();
+        if (isBuiltIn(name.toLowerCase()) || isBuiltIn(column.id())
+                || current.stream().anyMatch(c -> c.getName().equalsIgnoreCase(name) || c.getColumnId().equals(column.id()))) {
+            throw Errors.conflict("You already have a column with that name.");
+        }
+        if (current.size() >= MAX_COLUMNS) throw Errors.conflict("A board can have at most " + MAX_COLUMNS + " columns.");
+        List<BoardColumn> all = new ArrayList<>(current);
+        all.add(new BoardColumn(shopId, column.id(), name, 0));
+        saveOrder(shopId, all);
+    }
+
+    public void moveColumn(Long shopId, String columnId, String beforeId, Principal principal) {
+        startChange(shopId, principal);
+        requireColumn(shopId, columnId);
+        List<BoardColumn> current = columns.findByKeyShopIdOrderByPosition(shopId);
+        List<String> order = current.stream().map(BoardColumn::getColumnId).collect(Collectors.toCollection(ArrayList::new));
+        putBefore(order, columnId, beforeId);
+        saveOrder(shopId, order.stream()
+            .map(id -> current.stream().filter(c -> c.getColumnId().equals(id)).findFirst().orElseThrow()).toList());
+    }
+
+    public void deleteColumn(Long shopId, String columnId, Principal principal) {
+        startChange(shopId, principal);
+        columns.findById(new BoardColumn.Key(shopId, columnId)).ifPresent(column -> {
+            List<BoardPlacement> inside = placements.findByKeyShopIdOrderByPosition(shopId).stream()
+                .filter(placement -> placement.getColumnId().equals(columnId)).toList();
+            // a column that still holds tickets can never be deleted
+            if (tickets.existsByShopIdAndIdIn(shopId, inside.stream().map(BoardPlacement::getTicketId).toList())) {
+                throw Errors.conflict("Move the tickets out of “" + column.getName() + "” before deleting it.");
+            }
+            placements.deleteAll(inside);
+            columns.delete(column);
+        });
     }
 
     public boolean isInvoiced(Long shopId, Long ticketId) {
@@ -62,48 +113,31 @@ public class BoardService {
         placements.deleteByKeyShopIdAndKeyTicketId(shopId, ticketId);
     }
 
-    private List<BoardColumn> removedColumns(Long shopId, BoardDto board) {
-        Set<String> kept = board.columns().stream().map(ColumnDto::id).collect(Collectors.toSet());
-        return columns.findByKeyShopIdOrderByPosition(shopId).stream()
-            .filter(column -> !kept.contains(column.getColumnId())).toList();
+    // board changes in a shop wait for each other, so two at once can't mix up the order
+    private void startChange(Long shopId, Principal principal) {
+        access.requireMember(shopId, principal);
+        shops.findLocked(shopId);
     }
 
-    private List<BoardPlacement> removedPlacements(BoardDto board, List<BoardPlacement> current) {
-        Set<Long> kept = board.placements().stream().map(PlacementDto::ticketId).collect(Collectors.toSet());
-        return current.stream().filter(placement -> !kept.contains(placement.getTicketId())).toList();
+    private boolean isBuiltIn(String columnId) {
+        return columnId.equals(ESTIMATE) || columnId.equals(INVOICE);
     }
 
-    // a column that still holds tickets can never be deleted
-    private void requireNoTickets(Long shopId, List<BoardColumn> removed, List<BoardPlacement> current) {
-        Set<String> removedIds = removed.stream().map(BoardColumn::getColumnId).collect(Collectors.toSet());
-        List<Long> ticketIds = current.stream().filter(placement -> removedIds.contains(placement.getColumnId()))
-            .map(BoardPlacement::getTicketId).toList();
-        if (!ticketIds.isEmpty() && tickets.existsByShopIdAndIdIn(shopId, ticketIds)) throw Errors.conflict();
-    }
-
-    // only fully paid tickets can be moved into Invoice
-    private void requirePaidInvoices(Long shopId, BoardDto board, List<BoardPlacement> current) {
-        Set<Long> alreadyInvoiced = current.stream().filter(placement -> placement.getColumnId().equals(INVOICE))
-            .map(BoardPlacement::getTicketId).collect(Collectors.toSet());
-        for (PlacementDto placement : board.placements()) {
-            if (!placement.columnId().equals(INVOICE) || alreadyInvoiced.contains(placement.ticketId())) continue;
-            tickets.findByIdAndShopId(placement.ticketId(), shopId).ifPresent(ticket -> {
-                if (!ticket.isFullyPaid()) throw Errors.conflict();
-            });
+    private void requireColumn(Long shopId, String columnId) {
+        if (!columns.existsById(new BoardColumn.Key(shopId, columnId))) {
+            throw Errors.conflict("Someone else deleted that column.");
         }
     }
 
-    private void saveColumns(Long shopId, List<ColumnDto> newColumns) {
-        int position = 0;
-        for (ColumnDto column : newColumns) {
-            columns.save(new BoardColumn(shopId, column.id(), column.name(), position++));
-        }
+    private static <T> void putBefore(List<T> order, T item, T before) {
+        order.remove(item);
+        int index = order.indexOf(before);
+        order.add(index < 0 ? order.size() : index, item);
     }
 
-    private void savePlacements(Long shopId, List<PlacementDto> newPlacements) {
-        int position = 0;
-        for (PlacementDto placement : newPlacements) {
-            placements.save(new BoardPlacement(shopId, placement.ticketId(), placement.columnId(), position++));
+    private void saveOrder(Long shopId, List<BoardColumn> order) {
+        for (int i = 0; i < order.size(); i++) {
+            columns.save(new BoardColumn(shopId, order.get(i).getColumnId(), order.get(i).getName(), i));
         }
     }
 }

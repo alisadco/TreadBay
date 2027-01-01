@@ -56,7 +56,7 @@ it('saves the profile of a shop it just created', async () => {
 it('saves board changes one at a time, and still saves after a failure', async () => {
   const order = []
   let fail = true
-  server.replies['POST /board'] = async ({ n }) => {
+  const answer = async (n) => {
     order.push(`start ${n}`)
     await new Promise((done) => setTimeout(done, 5))
     order.push(`end ${n}`)
@@ -64,8 +64,10 @@ it('saves board changes one at a time, and still saves after a failure', async (
     fail = false
     return failed ? new Response('', { status: 500 }) : undefined
   }
-  const first = api.saveBoard(1, { n: 1 })
-  const second = api.saveBoard(1, { n: 2 })
+  server.replies['POST /board/tickets/1/move'] = () => answer(1)
+  server.replies['POST /board/tickets/2/move'] = () => answer(2)
+  const first = api.moveTicket(1, { ticketId: 1, columnId: 'a' })
+  const second = api.moveTicket(1, { ticketId: 2, columnId: 'a' })
   await expect(first).rejects.toThrow('Your last board change was not saved.')
   await second
   expect(order).toEqual(['start 1', 'end 1', 'start 2', 'end 2'])

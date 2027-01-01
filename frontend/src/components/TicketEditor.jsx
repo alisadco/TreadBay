@@ -36,7 +36,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [vehicleId, setVehicleId] = useState(ticket.vehicleId)
   const [odo, setOdo] = useState({ odoIn: ticket.odoIn ?? '', odoOut: ticket.odoOut ?? '' })
   const tags = ticket.tags ?? [] // edited on the board card
-  const [column, setColumn] = useState(columnId)
+  const [moving, setMoving] = useState(null) // the column that was picked, until the board has it
+  const column = moving ?? columnId
   const [paid, setPaid] = useState(Number(ticket.paid) || 0)
   const [lines, setLines] = useState(null)
   const [shop, setShop] = useState(null)
@@ -196,9 +197,10 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       return setError('This ticket isn’t fully paid, so it can’t go to Invoice.')
     }
     setError('')
-    setColumn(next)
+    setMoving(next)
     await autosave.flush() // parts are saved before stock is counted
     onMove(next)
+    setMoving(null)
   }
 
   if (!lines || !shop) return <div className="empty">{error || 'Loading…'}</div>

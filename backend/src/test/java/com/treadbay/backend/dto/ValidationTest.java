@@ -3,7 +3,6 @@ package com.treadbay.backend.dto;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.treadbay.backend.dto.BoardDto.ColumnDto;
-import com.treadbay.backend.dto.BoardDto.PlacementDto;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.math.BigDecimal;
@@ -114,8 +113,8 @@ class ValidationTest {
         bad(new RegisterRequest("a@b.com", null, "Sam"));
         bad(new InventoryItemDto(null, "Tire", ONE, ONE, ONE, null, ONE));
         bad(new InventoryItemDto(null, "Tire", ONE, ONE, ONE, ONE, null));
-        bad(new BoardDto(null, null));
-        bad(new BoardDto(List.of(new ColumnDto("a", null)), List.of()));
+        bad(new ColumnDto("a", null));
+        bad(new MoveRequest(null, null));
     }
 
     @Test
@@ -153,12 +152,11 @@ class ValidationTest {
 
     @Test
     void boards() {
-        var a = new ColumnDto("a", "Waiting");
-        var one = new PlacementDto(1L, "a");
-        ok(new BoardDto(List.of(a, new ColumnDto("b", "Working")), List.of(one)));
-        bad(new BoardDto(List.of(a, new ColumnDto("b", " waiting")), List.of()));
-        bad(new BoardDto(List.of(a, new ColumnDto("a", "Working")), List.of()));
-        bad(new BoardDto(List.of(a), List.of(one, one)));
+        ok(new ColumnDto("a", "Waiting"));
+        bad(new ColumnDto("a", "W".repeat(31)));
+        bad(new ColumnDto("a".repeat(37), "Waiting"));
+        ok(new MoveRequest("a", null));
+        bad(new MoveRequest(" ", 1L));
     }
 
     @Test

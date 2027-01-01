@@ -237,6 +237,8 @@ def add_tickets(app, people, stock):
     profile, board = app.get("/profile"), app.get("/board")
     if not board["columns"]:
         board["columns"] = [{"id": name.lower().replace(" ", "-"), "name": name} for name in MIDDLE]
+        for column in board["columns"]:
+            app.post("/board/columns", column)
     column_ids = {c["name"]: c["id"] for c in board["columns"]} | {"Estimate": "estimate", "Invoice": "invoice"}
     added = 0
     for phone, car_number, column, odometer, tags, paid, method, services in TICKETS:
@@ -257,8 +259,7 @@ def add_tickets(app, people, stock):
         due = {"full": total, "half": cents(total / 2), None: Decimal(0)}[paid] - already
         if due > 0:
             app.post(f"/tickets/{ticket_id}/payments", {"method": method, "amount": due})
-        board["placements"].append({"ticketId": ticket_id, "columnId": column_ids.get(column, "estimate")})
-        app.post("/board", board)
+        app.post(f"/board/tickets/{ticket_id}/move", {"columnId": column_ids.get(column, "estimate")})
         added += 1
     print(f"Tickets: added {added} of {len(TICKETS)}")
 

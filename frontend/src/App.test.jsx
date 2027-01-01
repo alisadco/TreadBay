@@ -104,11 +104,11 @@ it('switches, adds and leaves shops', async () => {
 
 it('shows a changed column on the board', async () => {
   server.replies['GET /board'].columns.push({ id: 'b', name: 'Waiting' })
-  server.replies['POST /board'] = (board) => { server.replies['GET /board'] = board }
+  server.replies['POST /board/columns/b/move'] = () => { server.replies['GET /board'].columns.reverse() }
   await signedIn()
   click(/Shops/)
   fireEvent.click(await screen.findByLabelText('Move Waiting up'))
-  await until(() => expect(server.sent('/board')).toHaveLength(1))
+  await until(() => expect(server.sent('/board/columns/b/move')).toEqual([{ beforeId: 'work' }]))
   click('Workflow')
   const columns = () => screen.getAllByRole('region').map((c) => c.getAttribute('aria-label'))
   await until(() => expect(columns()).toEqual(['Estimate', 'Waiting', 'Working', 'Invoice']))

@@ -257,6 +257,14 @@ class App:
                                              "services": [{"name": n, "price": p, "items": "[]", "extra": "{}"} for n, p in services]})
         return ticket
 
+    def add_columns(self, *names):
+        """Adds columns to the board. Their ids are their names in small letters, without spaces."""
+        for name in names:
+            self.post("/board/columns", {"id": name.lower().replace(" ", ""), "name": name})
+
+    def move(self, ticket, column):
+        self.post(f"/board/tickets/{ticket}/move", {"columnId": column})
+
     def new_customer(self, first="Ann", last="Lee", phone="313-555-0199"):
         return self.post("/customers", {"firstName": first, "lastName": last, "phone": phone, "email": "ann@example.com",
                                         "address": "", "city": "", "state": "MI", "zip": ""})["id"]

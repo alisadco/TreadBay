@@ -95,7 +95,7 @@ public class TicketService {
 
     public void delete(Long shopId, Long ticketId, Principal principal) {
         access.requireManager(shopId, principal);
-        tickets.findByIdAndShopId(ticketId, shopId).ifPresent(ticket -> {
+        tickets.findLockedByIdAndShopId(ticketId, shopId).ifPresent(ticket -> {
             // money records must be removed on purpose before a ticket can be deleted
             if (!ticket.getPayments().isEmpty()) {
                 throw Errors.conflict(board.isInvoiced(shopId, ticketId)

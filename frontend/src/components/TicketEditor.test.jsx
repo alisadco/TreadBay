@@ -319,7 +319,7 @@ describe('payments', () => {
     pick('Workflow status', 'invoice')
     expect(screen.getAllByText(/isn’t fully paid/)).not.toHaveLength(0)
     pick('Workflow status', 'work')
-    await until(() => expect(server.sent('/board').at(-1).placements).toEqual([{ ticketId: 1, columnId: 'work' }]))
+    await until(() => expect(server.sent('/board/tickets/1/move')).toEqual([{ columnId: 'work' }]))
   })
 })
 

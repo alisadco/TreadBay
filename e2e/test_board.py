@@ -8,7 +8,7 @@ from selenium.webdriver.common.actions.pointer_input import PointerInput
 def board(app):
     """Two tickets in Estimate and an empty Working column."""
     app.tickets = [app.new_ticket(("Flat repair", 25)), app.new_ticket(("Rotate", 40))]
-    app.post("/board", {"columns": [{"id": "work", "name": "Working"}], "placements": []})
+    app.add_columns("Working")
     app.reload()
     app.card(app.tickets[0])
     return app
@@ -22,7 +22,7 @@ def test_drag_a_ticket_to_another_column(board):
     one, two = board.tickets
     board.drag(board.card(one), board.column("Working"), y=200)
     shows(board, "Working", [one])
-    board.until(lambda: {"ticketId": one, "columnId": "work"} in board.get("/board")["placements"], "the move was not saved")
+    board.until(lambda: {"ticketId": one, "columnId": "working"} in board.get("/board")["placements"], "the move was not saved")
     board.reload()
     shows(board, "Working", [one])
     shows(board, "Estimate", [two])
@@ -69,7 +69,7 @@ def test_drag_a_ticket_with_a_finger(board):
     one, two = board.tickets
     board.touch_drag(board.card(one), board.column("Working"), y=200)
     shows(board, "Working", [one])
-    board.until(lambda: {"ticketId": one, "columnId": "work"} in board.get("/board")["placements"], "the move was not saved")
+    board.until(lambda: {"ticketId": one, "columnId": "working"} in board.get("/board")["placements"], "the move was not saved")
     board.not_see("Grand total")  # letting go doesn't open the ticket
     board.touch_drag(board.card(two), board.column("Working"), y=200, hold=0)  # a swipe
     shows(board, "Estimate", [two])
@@ -77,7 +77,7 @@ def test_drag_a_ticket_with_a_finger(board):
 
 def test_a_finger_at_the_edge_scrolls_the_board(board):
     one, two = board.tickets
-    board.post("/board", {"columns": [{"id": f"c{n}", "name": f"Step {n}"} for n in range(10)], "placements": []})
+    board.add_columns(*(f"Step {n}" for n in range(10)))
     board.reload()
     card = board.card(one)
     area = board.driver.find_element("css selector", ".board")
@@ -114,12 +114,12 @@ def test_add_a_column(board):
 
 def test_reorder_and_delete_columns(board):
     one, _ = board.tickets
-    board.post("/board", {"columns": [{"id": "work", "name": "Working"}, {"id": "wait", "name": "Waiting"}],
-                          "placements": [{"ticketId": one, "columnId": "work"}]})
+    board.add_columns("Waiting")
+    board.move(one, "working")
     board.reload()
     board.open("Shops")
     board.click("Move Waiting up")
-    board.until(lambda: [c["id"] for c in board.get("/board")["columns"]] == ["wait", "work"], "the order was not saved")
+    board.until(lambda: [c["id"] for c in board.get("/board")["columns"]] == ["waiting", "working"], "the order was not saved")
     board.click("Delete", nth=1)
     board.see("Move the 1 ticket(s) out of “Working” before deleting it.")
     board.click("Delete", nth=0)

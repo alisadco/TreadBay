@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import ColumnManager from './ColumnManager'
 import ShopBoard from './ShopBoard'
 import TicketBoard from './TicketBoard'
+import { place } from './board'
 import { click, decide, server, ticket, type, until, startFakeServer } from '../test/fakeServer'
 
 startFakeServer()
@@ -13,22 +15,32 @@ const column = (name) => screen.getByRole('region', { name })
 const cards = (name) => within(column(name)).queryAllByText(/^#\d/).map((c) => c.textContent)
 const cardOf = (id) => screen.getByText(new RegExp(`^#${id}`)).closest('[draggable]')
 
-function showBoard(props) {
-  const onChange = vi.fn()
-  render(<TicketBoard tickets={[ticket, other]} initialColumns={[{ id: 'work', name: 'Working' }]} onChange={onChange} {...props} />)
-  return onChange
+// shows a board that keeps its changes, and returns them: onMove, onAddColumn, and the order of all tickets
+function showBoard({ tickets = [ticket, other], placements: first = [], ...props } = {}) {
+  const changes = { onMove: vi.fn(), onAddColumn: vi.fn(), order: [] }
+  function Keeper() {
+    const [columns, setColumns] = useState([{ id: 'work', name: 'Working' }])
+    const [placements, setPlacements] = useState(first)
+    return <TicketBoard tickets={tickets} columns={columns} placements={placements} {...props}
+      onMove={(to) => {
+        const next = place(tickets, placements, to)
+        changes.onMove(to)
+        changes.order = next.map((p) => p.ticketId)
+        setPlacements(next)
+      }}
+      onAddColumn={(column) => { changes.onAddColumn(column); setColumns([...columns, column]) }} />
+  }
+  render(<Keeper />)
+  return changes
 }
 
 describe('moving tickets', () => {
   it('starts new tickets in Estimate and moves them by dragging', () => {
-    const onChange = showBoard()
+    const { onMove } = showBoard()
     expect(cards('Estimate')).toEqual(['#1', '#2'])
     fireEvent.drop(column('Working'), drag(1))
     expect(cards('Working')).toEqual(['#1'])
-    expect(onChange).toHaveBeenCalledWith({
-      columns: [{ id: 'work', name: 'Working' }],
-      placements: [{ ticketId: 2, columnId: 'estimate' }, { ticketId: 1, columnId: 'work' }],
-    })
+    expect(onMove.mock.calls).toEqual([[{ ticketId: 1, columnId: 'work', beforeId: undefined }]])
   })
 
   it('puts a ticket above or below the card it is dropped on', () => {
@@ -44,12 +56,12 @@ describe('moving tickets', () => {
   })
 
   it('ignores things that aren’t tickets', () => {
-    const onChange = showBoard()
+    const { onMove } = showBoard()
     fireEvent.drop(column('Working'), drag('text'))
     fireEvent.drop(column('Working'), drag(99))
     fireEvent.drop(cardOf(1), drag('text'))
     fireEvent.drop(cardOf(1), drag(1))
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onMove).not.toHaveBeenCalled()
   })
 
   it('only lets paid tickets into Invoice', () => {
@@ -64,7 +76,7 @@ describe('moving tickets', () => {
 
 describe('the board', () => {
   it('adds a column once it has a good name', () => {
-    const onChange = showBoard()
+    const { onAddColumn } = showBoard()
     click(/Add column/)
     click('Add column')
     expect(screen.getByRole('alert').textContent).toBe('Column name is required.')
@@ -74,7 +86,7 @@ describe('the board', () => {
     type('Column name', ' Parts ')
     click('Add column')
     expect(column('Parts')).toBeTruthy()
-    expect(onChange.mock.calls[0][0].columns.map((c) => c.name)).toEqual(['Working', 'Parts'])
+    expect(onAddColumn.mock.calls.map(([c]) => c.name)).toEqual(['Parts'])
     click(/Add column/)
     click('Cancel')
     expect(screen.queryByLabelText('Column name')).toBeNull()
@@ -143,21 +155,20 @@ describe('the board', () => {
   // puts every card on screen 100 px under the one before it
   const layOut = () => document.querySelectorAll('[data-ticket]').forEach((card, i) => { card.getBoundingClientRect = () => ({ top: i * 100, height: 90 }) })
   const dropAt = (y, id) => fireEvent(column('Estimate'), Object.assign(new MouseEvent('drop', { bubbles: true, clientY: y }), drag(id)))
-  const order = (onChange) => onChange.mock.calls.at(-1)[0].placements.map((p) => p.ticketId)
 
   it('drops under the last card on screen, above the ones that aren’t drawn yet', () => {
-    const onChange = showBoard({ tickets: Array.from({ length: 25 }, (_, i) => ({ ...ticket, id: i + 1 })) })
+    const changes = showBoard({ tickets: Array.from({ length: 25 }, (_, i) => ({ ...ticket, id: i + 1 })) })
     layOut()
     dropAt(5000, 1)
-    expect(order(onChange)).toEqual([...Array.from({ length: 19 }, (_, i) => i + 2), 1, 21, 22, 23, 24, 25])
+    expect(changes.order).toEqual([...Array.from({ length: 19 }, (_, i) => i + 2), 1, 21, 22, 23, 24, 25])
   })
 
   it('keeps the cards a search hides in their places', () => {
-    const onChange = showBoard({ tickets: [1, 2, 3, 4, 5].map((id) => ({ ...ticket, id })), matches: (t) => t.id % 2 === 1 })
+    const changes = showBoard({ tickets: [1, 2, 3, 4, 5].map((id) => ({ ...ticket, id })), matches: (t) => t.id % 2 === 1 })
     expect(cards('Estimate')).toEqual(['#1', '#3', '#5'])
     layOut()
     dropAt(110, 5) // above #3
-    expect(order(onChange)).toEqual([1, 2, 5, 3, 4])
+    expect(changes.order).toEqual([1, 2, 5, 3, 4])
   })
 
   it('forgets the dragged card once it is in another column', () => {
@@ -170,7 +181,7 @@ describe('the board', () => {
 
   it('shows how old a ticket is until it is invoiced', () => {
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((x) => String(x).padStart(2, '0')).join('-') }
-    showBoard({ tickets: [0, 1, 12, -1, 30].map((n, i) => ({ ...ticket, id: i + 1, date: ago(n) })), initialPlacements: [{ ticketId: 5, columnId: 'invoice' }] })
+    showBoard({ tickets: [0, 1, 12, -1, 30].map((n, i) => ({ ...ticket, id: i + 1, date: ago(n) })), placements: [{ ticketId: 5, columnId: 'invoice' }] })
     expect([1, 2, 3, 4, 5].map((id) => cardOf(id).querySelector('.ticket-age')?.textContent)).toEqual(['Today', '1 day', '12 days', 'Today', undefined])
   })
 
@@ -221,9 +232,26 @@ describe('the shop’s board', () => {
     server.refuse('POST /tickets', 500)
     click('+ New ticket')
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save')
-    server.refuse('POST /board', 409, 'Someone moved it.')
+    server.refuse('POST /board/tickets/1/move', 409, 'Someone deleted that column.')
+    server.replies['GET /board'] = { columns: [{ id: 'new', name: 'New' }], placements: [] }
     fireEvent.drop(column('Working'), drag(1))
-    expect(await screen.findByText('Someone moved it.')).toBeTruthy()
+    expect(cards('Working')).toEqual(['#1']) // shown right away
+    expect(await screen.findByText('Someone deleted that column.')).toBeTruthy()
+    await until(() => expect(column('New')).toBeTruthy()) // and then how it really is
+    expect(cards('Estimate')).toEqual(['#1'])
+  })
+
+  it('sends only what changed', async () => {
+    server.replies['GET /tickets'] = [ticket, other]
+    await open()
+    fireEvent.drop(column('Working'), drag(1))
+    fireEvent.drop(column('Working'), drag(2))
+    await until(() => expect(server.sent('/board/tickets/2/move')).toEqual([{ columnId: 'work' }]))
+    expect(server.sent('/board/tickets/1/move')).toEqual([{ columnId: 'work' }])
+    click(/Add column/)
+    type('Column name', 'Parts')
+    click('Add column')
+    await until(() => expect(server.sent('/board/columns')).toEqual([{ id: expect.any(String), name: 'Parts' }]))
   })
 
   it('says when the board can’t be loaded', async () => {
@@ -267,29 +295,28 @@ describe('managing columns', () => {
     await until(() => expect(server.requests.length).toBeGreaterThan(0))
     return onChanged
   }
-  const saved = () => server.sent('/board').at(-1).columns.map((c) => c.id)
 
   it('reorders with buttons and by dragging', async () => {
     const onChanged = await open()
     fireEvent.click(await screen.findByLabelText('Move A down'))
     await until(() => expect(onChanged).toHaveBeenCalledTimes(1))
-    expect(saved()).toEqual(['b', 'a'])
+    expect(server.sent('/board/columns/a/move')).toEqual([{}]) // to the end
     click('Move A up')
-    await until(() => expect(saved()).toEqual(['a', 'b']))
+    await until(() => expect(server.sent('/board/columns/a/move').at(-1)).toEqual({ beforeId: 'b' }))
     const rows = screen.getAllByRole('listitem')
     fireEvent.dragStart(rows[0], drag(''))
     fireEvent.dragOver(rows[1])
     fireEvent.drop(rows[1])
     fireEvent.dragEnd(rows[0])
-    await until(() => expect(saved()).toEqual(['b', 'a']))
+    await until(() => expect(server.sent('/board/columns/a/move').at(-1)).toEqual({}))
   })
 
   it('puts the order back when it can’t be saved', async () => {
     await open()
-    server.refuse('POST /board', 500)
+    server.refuse('POST /board/columns/a/move', 500)
     fireEvent.click(await screen.findByLabelText('Move A down'))
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getAllByRole('listitem')[0].textContent).toContain('A')
+    await until(() => expect(screen.getAllByRole('listitem')[0].textContent).toContain('A'))
   })
 
   it('deletes only columns without tickets', async () => {
@@ -299,12 +326,14 @@ describe('managing columns', () => {
     fireEvent.click(screen.getAllByText('Delete')[1])
     await screen.findByRole('alertdialog')
     decide('Delete the empty', false)
-    expect(server.sent('/board')).toHaveLength(0)
+    expect(server.sent('/board/columns/b/delete')).toHaveLength(0)
     fireEvent.click(screen.getAllByText('Delete')[1])
     await screen.findByRole('alertdialog')
+    server.replies['GET /board'] = { columns: [{ id: 'a', name: 'A' }], placements: [{ ticketId: 1, columnId: 'a' }] }
     decide('Delete the empty')
     await until(() => expect(onChanged).toHaveBeenCalled())
-    expect(server.sent('/board')).toEqual([{ columns: [{ id: 'a', name: 'A' }], placements: [{ ticketId: 1, columnId: 'a' }] }])
+    expect(server.sent('/board/columns/b/delete')).toHaveLength(1)
+    expect(screen.getAllByText('Delete')).toHaveLength(1)
     server.refuse('GET /tickets', 500)
     click('Delete')
     expect((await screen.findByRole('alert')).textContent).toContain('Could not load tickets')

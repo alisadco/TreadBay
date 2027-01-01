@@ -142,10 +142,12 @@ abstract class ApiTest {
         send(status, shop + "/tickets/" + ticketId + "/payments", Map.of("method", "CASH", "amount", amount));
     }
 
-    void saveBoard(int status, List<String> columns, Map<Long, String> placements) throws Exception {
-        send(status, shop + "/board", Map.of(
-            "columns", columns.stream().map(id -> Map.of("id", id, "name", "Column " + id)).toList(),
-            "placements", placements.entrySet().stream()
-                .map(p -> Map.of("ticketId", p.getKey(), "columnId", p.getValue())).toList()));
+    void addColumn(int status, String id) throws Exception {
+        send(status, shop + "/board/columns", Map.of("id", id, "name", "Column " + id));
+    }
+
+    /** Puts a ticket at the bottom of a column. */
+    JsonNode move(int status, long ticketId, String columnId) throws Exception {
+        return send(status, shop + "/board/tickets/" + ticketId + "/move", Map.of("columnId", columnId));
     }
 }

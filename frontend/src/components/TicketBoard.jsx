@@ -1,52 +1,32 @@
 import { useRef, useState } from 'react'
 import { tell } from './ask'
 import TicketCard from './TicketCard'
+import { ESTIMATE, INVOICE, arrange } from './board'
 import { money } from './money'
 import { columnProblem } from './validate'
 
 const COLORS = ['#6b7280', '#1d4ed8', '#f5c400', '#15803d', '#b42318', '#7e22ce']
-const ESTIMATE = { id: 'estimate', name: 'Estimate' }
-const INVOICE = { id: 'invoice', name: 'Invoice' }
 const PAGE = 20
 // crypto.randomUUID only exists on https and localhost, so this works on a plain http server too
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
-const SAMPLE_TICKETS = [
-  { id: 101, car: 'Blue 2019 Honda Civic EX', customerName: 'Sam Carter', phone: '313-555-0142', services: [{ name: 'Mount and balance', qty: 4 }], price: 120 },
-]
 
-export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns = [], initialPlacements = [], onChange, onOpen, onTags, matches = () => true, notes = {} }) {
-  const [columns, setColumns] = useState([ESTIMATE, ...initialColumns, INVOICE])
+/** placements is the order of the cards. The board only asks for changes; whoever shows it passes the new lists back. */
+export default function TicketBoard({ tickets, columns: added, placements, onMove, onAddColumn, onOpen, onTags, matches = () => true, notes = {} }) {
+  const columns = [ESTIMATE, ...added, INVOICE]
   const [limits, setLimits] = useState({})
-  // the order of this list is the order of the cards
-  const [layout, setLayout] = useState(initialPlacements)
   const [over, setOver] = useState(null) // { columnId, ticketId, side }: where a dragged card would land
   const dragged = useRef(null) // the id of the card being dragged
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
 
-  // tickets that haven't been moved yet belong to Estimate, after the arranged ones
-  const places = new Map(layout.map((p, index) => [p.ticketId, { ...p, index }]))
-  const columnOf = (ticket) => places.get(ticket.id)?.columnId || ESTIMATE.id
-  const rank = (ticket) => places.get(ticket.id)?.index ?? layout.length + ticket.id
-  const ordered = [...tickets].sort((a, b) => rank(a) - rank(b))
-
-  // Estimate is always there, so only the added columns are saved
-  function report(nextColumns, nextLayout) {
-    onChange?.({
-      columns: nextColumns.filter((c) => c.id !== ESTIMATE.id && c.id !== INVOICE.id),
-      placements: nextLayout,
-    })
-  }
+  const { columnOf, ordered } = arrange(tickets, placements)
 
   function addColumn(e) {
     e.preventDefault()
-    const title = name.trim()
     const problem = columnProblem(name, columns)
     if (problem) return setError(problem)
-    const next = [...columns.slice(0, -1), { id: newId(), name: title }, INVOICE]
-    setColumns(next)
-    report(next, layout)
+    onAddColumn({ id: newId(), name: name.trim() })
     close()
   }
 
@@ -66,13 +46,7 @@ export default function TicketBoard({ tickets = SAMPLE_TICKETS, initialColumns =
       tell('This ticket isn’t fully paid, so it can’t go to Invoice.')
       return
     }
-    const next = ordered
-      .map((t) => ({ ticketId: t.id, columnId: columnOf(t) }))
-      .filter((p) => p.ticketId !== ticketId)
-    const index = next.findIndex((p) => p.ticketId === beforeId)
-    next.splice(index < 0 ? next.length : index, 0, { ticketId, columnId })
-    setLayout(next)
-    report(columns, next)
+    onMove({ ticketId, columnId, beforeId })
   }
 
   // finds the card a drop would go above, going by the middle of each card on screen

@@ -76,6 +76,11 @@ export async function leaveShop(id) {
 
 let pendingSave = Promise.resolve() // saves run one at a time, in order
 
+function inOrder(task) {
+  pendingSave = pendingSave.catch(() => {}).then(task)
+  return pendingSave
+}
+
 export async function getBoard(shopId) {
   await pendingSave.catch(() => {})
   const res = await fetch(`/api/shops/${shopId}/board`)
@@ -83,13 +88,15 @@ export async function getBoard(shopId) {
   return res.json()
 }
 
-export function saveBoard(shopId, board) {
-  pendingSave = pendingSave.catch(() => {}).then(async () => {
-    const res = await post(`/api/shops/${shopId}/board`, { json: board })
-    if (!res.ok) throw await refusal(res, 'Your last board change was not saved.')
-  })
-  return pendingSave
-}
+// each change says only what moved, so it can't undo what other people did meanwhile
+const changeBoard = (shopId, path, json) => inOrder(async () => {
+  const res = await post(`/api/shops/${shopId}/board${path}`, { json })
+  if (!res.ok) throw await refusal(res, 'Your last board change was not saved.')
+})
+export const moveTicket = (shopId, { ticketId, ...to }) => changeBoard(shopId, `/tickets/${ticketId}/move`, to)
+export const addColumn = (shopId, column) => changeBoard(shopId, '/columns', column)
+export const moveColumn = (shopId, id, beforeId) => changeBoard(shopId, `/columns/${encodeURIComponent(id)}/move`, { beforeId })
+export const deleteColumn = (shopId, id) => changeBoard(shopId, `/columns/${encodeURIComponent(id)}/delete`)
 
 export async function findCustomers(shopId, phone) {
   const res = await fetch(`/api/shops/${shopId}/customers?phone=${encodeURIComponent(phone)}`)

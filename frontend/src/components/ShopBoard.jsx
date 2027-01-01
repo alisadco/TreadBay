@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import ask from './ask'
 import TicketBoard from './TicketBoard'
 import TicketEditor from './TicketEditor'
-import { getBoard, getTickets, saveBoard, ticketApi } from '../api'
+import { ESTIMATE, INVOICE, place } from './board'
+import { addColumn, getBoard, getTickets, moveTicket, ticketApi } from '../api'
 import Window from './Window'
 import Icon from './Icon'
 
@@ -15,7 +16,6 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [notes, setNotes] = useState({}) // what each card shows about its notes, by ticket
   const asked = useRef(0)
   const [openId, setOpenId] = useState(null)
-  const [version, setVersion] = useState(0) // redraws the board after a move from the ticket
   const [error, setError] = useState('')
   const api = ticketApi(shopId)
   const open = tickets.find((t) => t.id === openId)
@@ -49,10 +49,20 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loadNotes only depends on the shop
   }, [shopId])
 
-  function save(next) {
+  // shows a change right away; if the server refuses it, the board goes back to how it really is
+  async function change(next, saving) {
     setBoard(next)
-    saveBoard(shopId, next).then(() => setError('')).catch(fail)
+    try {
+      await saving
+      setError('')
+    } catch (e) {
+      fail(e)
+      await Promise.all([getBoard(shopId).then(setBoard), refresh()]).catch(() => {})
+    }
   }
+
+  const move = (to) => change((b) => ({ ...b, placements: place(tickets, b.placements, to) }), moveTicket(shopId, to))
+  const add = (column) => change((b) => ({ ...b, columns: [...b.columns, column] }), addColumn(shopId, column))
 
   async function newTicket() {
     try {
@@ -87,12 +97,6 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
     [`#${t.id}`, t.car, t.customerName, t.phone, t.phone?.replace(/\D/g, ''), t.service, t.plate]
       .join(' ').toLowerCase().includes(words))
 
-  function moveTicket(ticketId, columnId) {
-    const rest = board.placements.filter((p) => p.ticketId !== ticketId)
-    save({ ...board, placements: [...rest, { ticketId, columnId }] })
-    setVersion((v) => v + 1)
-  }
-
   if (!board) {
     return (
       <>
@@ -117,9 +121,9 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
       {open && (
         <Window wide key={open.id} onClose={closeTicket}>
         <TicketEditor ticket={open} shopName={shopName} canDelete={canDelete}
-          columns={[{ id: 'estimate', name: 'Estimate' }, ...board.columns, { id: 'invoice', name: 'Invoice' }]}
-          columnId={board.placements.find((p) => p.ticketId === open.id)?.columnId ?? 'estimate'}
-          onMove={(columnId) => moveTicket(open.id, columnId)} api={api} onDelete={remove} onChanged={refresh} onNotes={loadNotes}
+          columns={[ESTIMATE, ...board.columns, INVOICE]}
+          columnId={board.placements.find((p) => p.ticketId === open.id)?.columnId ?? ESTIMATE.id}
+          onMove={(columnId) => move({ ticketId: open.id, columnId })} api={api} onDelete={remove} onChanged={refresh} onNotes={loadNotes}
           onProblem={(problem) => { unsaved.current = problem }} onClose={closeTicket}
 />
         </Window>
@@ -127,8 +131,8 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
       {words && shown.length === 0 && (
         <p className="empty" role="status">No tickets match “{query.trim()}”. <button className="link" type="button" onClick={() => setQuery('')}>Clear search</button></p>
       )}
-      <TicketBoard key={version} tickets={tickets} notes={notes} matches={(t) => shown.includes(t)} initialColumns={board.columns} initialPlacements={board.placements}
-        onChange={save} onTags={saveTags} onOpen={(t) => setOpenId(t.id)} />
+      <TicketBoard tickets={tickets} notes={notes} matches={(t) => shown.includes(t)} columns={board.columns} placements={board.placements}
+        onMove={move} onAddColumn={add} onTags={saveTags} onOpen={(t) => setOpenId(t.id)} />
     </>
   )
 }

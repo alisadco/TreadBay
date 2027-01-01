@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TicketBoard from './components/TicketBoard'
 import { startFakeServer, ticket } from './test/fakeServer'
@@ -6,7 +7,7 @@ import touchDrag from './touchDrag'
 
 startFakeServer()
 
-let stop, onOpen, onChange
+let stop, onOpen, onMove
 const at = (clientX, clientY) => ({ touches: [{ clientX, clientY }], changedTouches: [{ clientX, clientY }] })
 const lifted = { touches: [], changedTouches: [{ clientX: 0, clientY: 0 }] }
 const card = () => screen.getByRole('region', { name: 'Estimate' }).querySelector('.ticket')
@@ -19,8 +20,13 @@ beforeEach(() => {
   document.elementFromPoint = () => column('Working')
   stop = touchDrag()
   onOpen = vi.fn()
-  onChange = vi.fn()
-  render(<TicketBoard tickets={[ticket]} initialColumns={[{ id: 'work', name: 'Working' }]} onOpen={onOpen} onChange={onChange} />)
+  onMove = vi.fn()
+  function Board() {
+    const [placements, setPlacements] = useState([])
+    return <TicketBoard tickets={[ticket]} columns={[{ id: 'work', name: 'Working' }]} placements={placements} onOpen={onOpen}
+      onMove={(to) => { onMove(to); setPlacements([to]) }} />
+  }
+  render(<Board />)
 })
 afterEach(() => {
   stop()
@@ -38,7 +44,7 @@ describe('dragging with a finger', () => {
     expect(column('Working').className).toContain('over')
     expect(fireEvent.touchEnd(card(), lifted)).toBe(false) // and the ticket doesn't open
     expect(inColumn('Working')).toBe(1)
-    expect(onChange).toHaveBeenCalledTimes(1)
+    expect(onMove).toHaveBeenCalledTimes(1)
     expect(document.querySelector('.touch-ghost')).toBeNull()
     expect(column('Working').className).not.toContain('over')
   })
@@ -51,7 +57,7 @@ describe('dragging with a finger', () => {
     fireEvent.touchStart(card(), at(10, 10))
     expect(fireEvent.touchEnd(card(), lifted)).toBe(true)
     wait(400)
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onMove).not.toHaveBeenCalled()
     expect(card().closest('[draggable="true"]')).toBeTruthy() // a mouse can still drag it
   })
 
@@ -63,7 +69,7 @@ describe('dragging with a finger', () => {
       expect(document.querySelector('.touch-ghost')).toBeNull()
       expect(column('Working').className).not.toContain('over')
     }
-    expect(onChange).not.toHaveBeenCalled()
+    expect(onMove).not.toHaveBeenCalled()
   })
 
   it('scrolls the board while the finger rests near an edge, faster the closer it is', () => {
