@@ -109,11 +109,9 @@ public class TicketService {
     public void delete(Long shopId, Long ticketId, Principal principal) {
         access.requireManager(shopId, principal);
         tickets.findLockedByIdAndShopId(ticketId, shopId).ifPresent(ticket -> {
-            // money records must be removed on purpose before a ticket can be deleted
+            // money records are kept for good, also the voided ones
             if (!ticket.getPayments().isEmpty()) {
-                throw Errors.conflict(board.isInvoiced(shopId, ticketId)
-                    ? "This ticket has payments. Move it out of Invoice and remove them, then delete it."
-                    : "This ticket has payments. Remove them first, then delete it.");
+                throw Errors.conflict("This ticket has a payment history, so it can’t be deleted.");
             }
             tickets.delete(ticket);
         });

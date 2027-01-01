@@ -189,7 +189,8 @@ export function ticketApi(shopId) {
     deleteNote: (id, noteId) => send(`/tickets/${id}/notes/${noteId}/delete`),
     payments: (id) => read(`/tickets/${id}/payments`),
     addPayment: (id, payment) => send(`/tickets/${id}/payments`, payment),
-    removePayment: (id, paymentId) => send(`/tickets/${id}/payments/${paymentId}/delete`),
+    refundPayment: (id, paymentId, refund) => send(`/tickets/${id}/payments/${paymentId}/refund`, refund),
+    voidPayment: (id, paymentId, reason) => send(`/tickets/${id}/payments/${paymentId}/void`, { reason }),
     newTicket: () => send('/tickets'),
     // waits for a save that is still going, such as one from closing the ticket a moment ago
     getTicket: async (id) => {

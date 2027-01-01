@@ -10,9 +10,10 @@ public record RevenueRow(LocalDate start, int payments, BigDecimal revenue, BigD
         return new RevenueRow(start, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 
+    /** A refund has a negative amount, and is not counted as a payment. */
     public RevenueRow plusPayment(BigDecimal amount, BigDecimal itsTax, BigDecimal itsCost) {
         BigDecimal itsRevenue = amount.subtract(itsTax);
-        return new RevenueRow(start, payments + 1, revenue.add(itsRevenue), tax.add(itsTax), cost.add(itsCost),
+        return new RevenueRow(start, payments + (amount.signum() > 0 ? 1 : 0), revenue.add(itsRevenue), tax.add(itsTax), cost.add(itsCost),
             profit.add(itsRevenue).subtract(itsCost));
     }
 }

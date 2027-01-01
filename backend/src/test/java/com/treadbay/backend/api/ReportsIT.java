@@ -128,6 +128,47 @@ class ReportsIT extends ApiTest {
         check(row(report("by=DAY&end=2026-03-02"), "2026-03-02"), 1, 100, 0, 0, 100);
     }
 
+    /** The id of a ticket's newest payment or refund. */
+    private long lastPayment(long ticket) {
+        return db.queryForObject("select max(id) from ticket_payments where ticket_id = ?", Long.class, ticket);
+    }
+
+    private void refundAt(String time, long ticket, long payment, int amount) throws Exception {
+        send(200, shop + "/tickets/" + ticket + "/payments/" + payment + "/refund",
+            Map.of("method", "CARD", "amount", amount, "reason", "Returned"));
+        db.update("update ticket_payments set created_at = ?::timestamptz where id = ?", time, lastPayment(ticket));
+    }
+
+    @Test
+    void aRefundTakesItsShareOffOnItsOwnDay() throws Exception {
+        long ticket = addTicket();
+        save(200, ticket, ticket(null, null, tires(addTire(50), 2, 220, "{\"base\":200,\"rate\":10}")));
+        payAt("2026-03-01T12:00:00Z", ticket, 220);
+        refundAt("2026-03-02T12:00:00Z", ticket, lastPayment(ticket), 110);
+        var days = report("by=DAY&end=2026-03-02");
+        check(row(days, "2026-03-01"), 1, 200, 20, 100, 100);
+        check(row(days, "2026-03-02"), 0, -100, -10, -50, -50);
+    }
+
+    @Test
+    void everythingGivenBackOnAnEmptiedTicketAddsUpToNothing() throws Exception {
+        long ticket = addTicket(100);
+        payAt("2026-03-01T12:00:00Z", ticket, 100);
+        save(200, ticket, ticket(null, null));
+        refundAt("2026-03-02T12:00:00Z", ticket, lastPayment(ticket), 100);
+        var days = report("by=DAY&end=2026-03-02");
+        check(row(days, "2026-03-01"), 1, 100, 0, 0, 100);
+        check(row(days, "2026-03-02"), 0, -100, 0, 0, -100);
+    }
+
+    @Test
+    void voidedPaymentsNeverCount() throws Exception {
+        long ticket = addTicket(100);
+        payAt("2026-03-02T12:00:00Z", ticket, 100);
+        send(200, shop + "/tickets/" + ticket + "/payments/" + lastPayment(ticket) + "/void", Map.of("reason", "Wrong ticket"));
+        check(row(report("by=DAY&end=2026-03-02"), "2026-03-02"), 0, 0, 0, 0, 0);
+    }
+
     @Test
     void groupsByDayWeekAndMonthInTheShopsTimeZone() throws Exception {
         long ticket = addTicket(100);

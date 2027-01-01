@@ -300,18 +300,67 @@ describe('payments', () => {
     expect(server.sent('/tickets/1/payments')).toHaveLength(0)
   })
 
-  it('removes a payment, or says why not', async () => {
+  const at = '2026-01-02T15:00:00Z'
+
+  it('voids a payment with a reason, or says why not', async () => {
+    server.replies['GET /tickets/1/payments'] = [{ ...payment, at, by: 'Mike' }]
+    await openTicket()
+    expect(await screen.findByText(/^Taken by Mike, Jan 2, 2026/)).toBeTruthy()
+    click('Void')
+    click('Void payment')
+    expect(screen.getByText('Say why, for the payment history.')).toBeTruthy()
+    type('Reason', ' Wrong ticket ')
+    server.refuse('POST /tickets/1/payments/9/void', 409, 'It is invoiced.')
+    click('Void payment')
+    expect(await screen.findByText('It is invoiced.')).toBeTruthy()
+    expect(screen.getByLabelText('Reason').value).toBe(' Wrong ticket ') // to try again
+    server.replies['POST /tickets/1/payments/9/void'] = undefined
+    server.replies['GET /tickets/1/payments'] = [{ ...payment, at, by: 'Mike', voided: { at, by: 'Sam', reason: 'Wrong ticket' } }]
+    click('Void payment')
+    expect(await screen.findByText('Unpaid')).toBeTruthy()
+    expect(server.sent('/tickets/1/payments/9/void').at(-1)).toEqual({ reason: 'Wrong ticket' })
+    expect(screen.getByText(/^Voided by Sam, .*: Wrong ticket$/)).toBeTruthy()
+    expect(screen.getByText('2026-01-02, Cash, $20.00').className).toBe('voided')
+    expect(screen.queryByRole('button', { name: /^(Void|Refund)$/ })).toBeNull()
+  })
+
+  it('refunds part of a payment', async () => {
     server.replies['GET /tickets/1/payments'] = [payment]
     await openTicket()
-    server.refuse('POST /tickets/1/payments/9/delete', 409, 'It is invoiced.')
-    fireEvent.click(await screen.findByText('Remove'))
-    decide('Remove this payment record?')
-    expect(await screen.findByText('It is invoiced.')).toBeTruthy()
-    server.replies['POST /tickets/1/payments/9/delete'] = undefined
-    server.replies['GET /tickets/1/payments'] = []
-    click('Remove')
-    decide('Remove this payment record?')
-    expect(await screen.findByText('Unpaid')).toBeTruthy()
+    fireEvent.click(await screen.findByText('Refund'))
+    click('Cancel')
+    click('Refund')
+    expect(screen.getByLabelText('Refund ($)').value).toBe('20.00')
+    type('Reason', 'Returned')
+    type('Refund ($)', '20.01')
+    click('Record refund')
+    expect(screen.getByText('Enter an amount up to $20.00.')).toBeTruthy()
+    type('Refund ($)', '5')
+    pick('Refund by', 'CARD')
+    const refund = { id: 10, method: 'CARD', amount: -5, date: '2026-01-03', at, by: 'Sam', refundOf: 9, reason: 'Returned' }
+    server.replies['GET /tickets/1/payments'] = [payment, refund]
+    click('Record refund')
+    expect(await screen.findByText('Deposit paid: $15.00, $5.00 due')).toBeTruthy()
+    expect(server.sent('/tickets/1/payments/9/refund')).toEqual([{ method: 'CARD', amount: 5, reason: 'Returned' }])
+    expect(screen.getByText('2026-01-03, Refund, Card, -$5.00')).toBeTruthy()
+    expect(screen.getByText(/^Refunded by Sam, .*: Returned$/)).toBeTruthy()
+    expect(screen.getAllByText('Void')).toHaveLength(1) // only the refund, while the payment has one
+    click('Refund')
+    expect(screen.getByLabelText('Refund ($)').value).toBe('15.00')
+  })
+
+  it('says when more was paid than the ticket costs', async () => {
+    server.replies['GET /tickets/1/payments'] = [{ ...payment, amount: 50 }]
+    await openTicket()
+    expect(await screen.findByText('Overpaid by $30.00')).toBeTruthy()
+  })
+
+  it('leaves refunds and voids to owners and managers', async () => {
+    server.replies['GET /tickets/1/payments'] = [payment]
+    render(<ShopBoard shopId={1} shopName="Tires" canDelete={false} />)
+    fireEvent.click(await screen.findByText('#1', { exact: false }))
+    expect(await screen.findByText('2026-01-02, Cash, $20.00')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^(Void|Refund)$/ })).toBeNull()
   })
 
   it('only invoices a paid ticket', async () => {
@@ -437,13 +486,15 @@ describe('the rest of the ticket', () => {
       { ...rotate, price: 160, name: 'Work', items: '[{"kind":"labor","name":"Labor","qty":1,"price":150}]', extra: '{"base":150,"kind":"surcharge","value":10}' },
       { ...rotate, price: 30, name: 'Flat repair', items: '[{"kind":"misc","name":"Hidden patch","qty":1,"price":30}]' },
     ]
-    server.replies['GET /tickets/1/payments'] = [{ id: 1, method: 'CARD', amount: 100, date: '2026-01-02' }, { id: 2, method: 'CASH', amount: 50, date: '2026-01-03' }]
+    server.replies['GET /tickets/1/payments'] = [{ id: 1, method: 'CARD', amount: 100, date: '2026-01-02' }, { id: 2, method: 'CASH', amount: 60, date: '2026-01-03' },
+      { id: 3, method: 'CASH', amount: -10, date: '2026-01-04', refundOf: 2, reason: 'x' }, { id: 4, method: 'CASH', amount: 99, date: '2026-01-05', voided: { by: 'Sam', reason: 'x' } }]
     server.replies['GET /profile'].logo = 'data:image/png;base64,AAAA'
     await openTicket()
     click('Print')
     await until(() => expect(printHtml).toHaveBeenCalled())
     const page = printHtml.mock.calls[0][0]
-    for (const text of ['Tire &lt;x&gt;', 'Includes discount', '-$20.00', 'Includes surcharge', '1 hr', 'Card payment, 2026-01-02', '$570.00', '$420.00', 'data:image/png']) expect(page).toContain(text)
+    for (const text of ['Tire &lt;x&gt;', 'Includes discount', '-$20.00', 'Includes surcharge', '1 hr', 'Card payment, 2026-01-02', 'Cash refund, 2026-01-04', '-$10.00', '$570.00', '$420.00', 'data:image/png']) expect(page).toContain(text)
+    expect(page).not.toContain('2026-01-05') // voided
     expect(page).not.toContain('Hidden patch') // canned services print as one line
   })
 

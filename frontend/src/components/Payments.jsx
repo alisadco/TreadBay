@@ -1,18 +1,18 @@
 import { useEffect, useState } from 'react'
-import ask from './ask'
-import { money } from './money'
+import PaymentRow from './PaymentRow'
+import { cents, money } from './money'
+import { paidIn } from './paymentMath'
 import { paymentProblem } from './validate'
 
-const paidIn = (payments) => payments.reduce((sum, p) => sum + Number(p.amount), 0)
-
-export default function Payments({ api, ticketId, total, latestPaid, beforePay, onLoad, onChange }) {
+export default function Payments({ api, ticketId, canManage, total, latestPaid, beforePay, onLoad, onChange }) {
   const [payments, setPayments] = useState([])
   const [method, setMethod] = useState('CARD')
   const [typed, setTyped] = useState(null) // the amount typed, and the balance it was for
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const paid = paidIn(payments)
-  const balance = Math.max(0, Math.round((total - paid) * 100) / 100)
+  const balance = Math.max(0, cents(total - paid))
+  const over = cents(paid - total)
 
   useEffect(() => {
     api.payments(ticketId).then((list) => { setPayments(list); onLoad(paidIn(list)) }).catch((e) => setError(e.message))
@@ -21,6 +21,7 @@ export default function Payments({ api, ticketId, total, latestPaid, beforePay, 
   // starts at what is still owed; it can be lowered to take a deposit
   const amount = typed?.balance === balance ? typed.amount : balance ? balance.toFixed(2) : ''
 
+  // returns whether it worked
   async function change(task) {
     setBusy(true)
     setError('')
@@ -30,10 +31,13 @@ export default function Payments({ api, ticketId, total, latestPaid, beforePay, 
       setPayments(list)
       setTyped(null)
       onChange(paidIn(list))
+      return true
     } catch (e) {
       setError(e.message)
+      return false
+    } finally {
+      setBusy(false)
     }
-    setBusy(false)
   }
 
   const record = () => {
@@ -45,18 +49,17 @@ export default function Payments({ api, ticketId, total, latestPaid, beforePay, 
     })
   }
 
-  const status = total > 0 && balance === 0 ? 'Paid in full'
+  const settled = total > 0 && balance === 0 && over <= 0
+  const status = settled ? 'Paid in full' : over > 0 ? `Overpaid by ${money(over)}`
     : paid > 0 ? `Deposit paid: ${money(paid)}, ${money(balance)} due` : 'Unpaid'
 
   return (
     <section className="box payments">
-      <div className="bar"><h3>Payment</h3><span className={total > 0 && balance === 0 ? 'badge good' : 'badge'}>{status}</span></div>
+      <div className="bar"><h3>Payment</h3><span className={settled ? 'badge good' : 'badge'}>{status}</span></div>
       {payments.map((p) => (
-        <div key={p.id} className="list-row">
-          <span>{p.date}, {p.method === 'CARD' ? 'Card' : 'Cash'}, {money(p.amount)}</span>
-          <button className="btn-small btn-danger" type="button" disabled={busy} onClick={() => ask('Remove this payment record?', 'Remove',
-            () => change(() => api.removePayment(ticketId, p.id)))}>Remove</button>
-        </div>
+        <PaymentRow key={p.id} payment={p} payments={payments} busy={busy} canManage={canManage}
+          onRefund={(refund) => change(() => api.refundPayment(ticketId, p.id, refund))}
+          onVoid={(reason) => change(() => api.voidPayment(ticketId, p.id, reason))} />
       ))}
       {balance > 0 && (<>
         <div className="row">

@@ -143,6 +143,11 @@ class ValidationTest {
         bad(new TagDto("Rush", "red"));
         bad(new PaymentRequest("CASH", new BigDecimal("1.005")));
         bad(new PaymentRequest("CHECK", ONE));
+        ok(new RefundRequest("CARD", ONE, "Returned a tire"));
+        bad(new RefundRequest("CARD", ONE, " "));
+        bad(new RefundRequest("CARD", ONE.negate(), "Returned a tire"));
+        bad(new RefundRequest("CARD", ONE, "a".repeat(201)));
+        bad(new VoidRequest(null));
     }
 
     @Test

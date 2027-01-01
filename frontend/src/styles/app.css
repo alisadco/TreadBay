@@ -138,6 +138,10 @@ button.board-add { min-height: 3rem; border-style: dashed; background: none; col
 .money-row.grand { padding-top: .75rem; border-top: 1px solid var(--line); font-size: 1.3rem; font-weight: 700; color: var(--ink); }
 .money-row.grand b { font-weight: 700; }
 .payments { gap: .75rem; }
+.payment { display: flex; flex-direction: column; gap: .35rem; padding-bottom: .45rem; border-bottom: 1px solid var(--line); }
+.payment .list-row { padding-bottom: 0; border-bottom: 0; }
+.payment small { overflow-wrap: anywhere; }
+.payment .voided { color: var(--muted); text-decoration: line-through; }
 .payments > .bar { justify-content: space-between; }
 .payments .btn-money { width: 100%; min-height: 2.75rem; }
 

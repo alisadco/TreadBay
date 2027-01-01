@@ -43,7 +43,8 @@ public class ReportService {
     /**
      * One row for each period up to the one that contains the end date, oldest first.
      * Money counts on the day it was paid, in the shop's time zone. A deposit carries its share of the ticket's
-     * tax and part costs, so the payments of a ticket always add up to the whole ticket.
+     * tax and part costs, so the payments of a ticket always add up to the whole ticket. A refund takes its share off
+     * again, on the day the money was given back. Voided payments never count.
      */
     public List<RevenueRow> revenue(Long shopId, Period by, LocalDate end, ZoneId zone, Principal principal) {
         access.requireManager(shopId, principal);
@@ -61,7 +62,7 @@ public class ReportService {
             rows.put(start, RevenueRow.empty(start));
         }
         for (TicketPayment payment
-                : payments.findByTicketShopIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(shopId, from, to)) {
+                : payments.findByTicketShopIdAndVoidedAtIsNullAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(shopId, from, to)) {
             Ticket ticket = payment.getTicket();
             BigDecimal tax = share(payment, taxOf(ticket));
             BigDecimal cost = share(payment, costs.getOrDefault(ticket.getId(), BigDecimal.ZERO));
@@ -76,6 +77,7 @@ public class ReportService {
         Ticket ticket = payment.getTicket();
         // a ticket that was lowered after it was paid still counts everything that was taken
         BigDecimal full = ticket.getTotal().max(ticket.paid());
+        if (full.signum() == 0) return BigDecimal.ZERO; // everything was given back, and nothing is left on the ticket
         return whole.multiply(payment.getAmount()).divide(full, 2, RoundingMode.HALF_UP);
     }
 

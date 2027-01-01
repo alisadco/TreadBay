@@ -5,6 +5,7 @@ import { money } from './money'
 import { dayBefore, periodName } from './periods'
 
 const CHOICES = [['DAY', 'Day'], ['WEEK', 'Week'], ['MONTH', 'Month']]
+const moved = (row) => row.payments > 0 || row.revenue !== 0 || row.tax !== 0 // a refund isn't counted as a payment
 const margin = ({ revenue, profit }) => (revenue > 0 ? `${Math.round((profit / revenue) * 100)}%` : '–')
 
 export default function Reports({ shopId }) {
@@ -61,7 +62,7 @@ export default function Reports({ shopId }) {
         </dl>
         <section className="box">
           <h3>Revenue and profit</h3>
-          {totals.payments > 0
+          {rows.some(moved)
             ? <RevenueChart key={rows[0].start} by={report.by} rows={rows} />
             : <p className="empty">No payments were taken in this time.</p>}
         </section>
@@ -70,7 +71,7 @@ export default function Reports({ shopId }) {
             <thead><tr><th>{CHOICES.find(([value]) => value === report.by)[1]}</th><th>Payments</th><th>Revenue</th><th>Sales tax</th><th>Cost of parts</th><th>Profit</th><th>Margin</th></tr></thead>
             <tbody>
               {rows.toReversed().map((row) => (
-                <tr key={row.start} className={row.payments ? '' : 'quiet'}>
+                <tr key={row.start} className={moved(row) ? '' : 'quiet'}>
                   <td>{name(row)}</td><td>{row.payments}</td><td>{money(row.revenue)}</td><td>{money(row.tax)}</td>
                   <td>{money(row.cost)}</td><td>{money(row.profit)}</td><td>{margin(row)}</td>
                 </tr>
@@ -79,7 +80,7 @@ export default function Reports({ shopId }) {
           </table>
         </section>
         <small>
-          Money counts on the day it was paid. Revenue leaves out sales tax. Profit is revenue minus what the inventory parts cost you;
+          Money counts on the day it was paid, and a refund comes off on the day it was given back. Revenue leaves out sales tax. Profit is revenue minus what the inventory parts cost you;
           it doesn’t subtract wages, rent, or parts that aren’t in Inventory.
         </small>
       </div>

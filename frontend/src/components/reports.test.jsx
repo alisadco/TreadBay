@@ -56,6 +56,13 @@ describe('reports', () => {
     expect(queries().at(-1).end).toBeUndefined()
   })
 
+  it('shows a time with nothing but a refund', async () => {
+    server.replies['GET /reports/revenue'] = [row('2026-03-01', -100, -40, 0)]
+    render(<Reports shopId={1} />)
+    expect(await screen.findByLabelText('Sun, Mar 1, 2026: revenue -$100.00, profit -$60.00')).toBeTruthy()
+    expect(tile('Revenue')).toBe('-$100.00')
+  })
+
   it('says when it can’t be loaded, and keeps what it had', async () => {
     server.refuse('GET /reports/revenue', 500)
     const { unmount } = render(<Reports shopId={1} />)

@@ -168,11 +168,11 @@ class TicketsIT extends ApiTest {
         assertEquals(0, read(200, path(999999) + "/payments").size());
 
         String refusal = send(409, path(id) + "/delete").get("message").stringValue();
-        assertEquals("This ticket has payments. Remove them first, then delete it.", refusal);
-        for (JsonNode payment : payments) send(200, path(id) + "/payments/" + payment.get("id") + "/delete");
-        send(200, path(id) + "/delete");
-        send(200, path(id) + "/delete"); // already gone
-        assertEquals(0, read(200, shop + "/tickets").size());
+        assertEquals("This ticket has a payment history, so it can’t be deleted.", refusal);
+        long free = addTicket();
+        send(200, path(free) + "/delete");
+        send(200, path(free) + "/delete"); // already gone
+        assertEquals(1, read(200, shop + "/tickets").size());
     }
 
     @Test
@@ -184,14 +184,9 @@ class TicketsIT extends ApiTest {
         pay(200, id, 100);
         move(204, id, "invoice");
 
-        // an invoiced ticket can't grow or lose its payments
+        // an invoiced ticket can't grow past what was paid
         save(409, id, ticket(null, null, line("Rotate", 101)));
         save(200, id, ticket(null, null, line("Rotate", 90)));
         save(200, id, ticket(null, null, line("Rotate", 100))); // still covered by what was paid
-        long payment = read(200, path(id) + "/payments").get(0).get("id").asLong();
-        String refusal = send(409, path(id) + "/payments/" + payment + "/delete").get("message").stringValue();
-        assertEquals("This ticket is in Invoice. Move it to another column first, then remove the payment.", refusal);
-        refusal = send(409, path(id) + "/delete").get("message").stringValue();
-        assertEquals("This ticket has payments. Move it out of Invoice and remove them, then delete it.", refusal);
     }
 }

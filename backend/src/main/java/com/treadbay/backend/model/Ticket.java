@@ -82,8 +82,9 @@ public class Ticket {
     /** Called on every save, while the ticket is locked. */
     public int nextVersion() { return ++version; }
 
+    /** What was taken, minus what was given back. */
     public BigDecimal paid() {
-        return payments.stream().map(TicketPayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return payments.stream().filter(payment -> !payment.isVoided()).map(TicketPayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public BigDecimal balance() {

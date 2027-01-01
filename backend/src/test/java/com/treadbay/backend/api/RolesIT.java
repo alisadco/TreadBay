@@ -77,14 +77,20 @@ class RolesIT extends ApiTest {
     @Test
     void techsCannotSeeProfitOrDeleteTickets() throws Exception {
         long ticket = addTicket(20);
+        long paid = addTicket(20);
         String other = coworker();
         long otherId = idOf(other);
         String report = shop + "/reports/revenue?by=DAY&zone=UTC";
         as(other, () -> {
             assertEquals("Only an owner or manager can do that.", read(403, report).get("message").stringValue());
             send(403, shop + "/tickets/" + ticket + "/delete");
-            assertEquals(1, read(200, shop + "/tickets").size());
+            assertEquals(2, read(200, shop + "/tickets").size());
             addTicket(30); // everyday work is allowed
+            pay(200, paid, 20);
+            long payment = read(200, shop + "/tickets/" + paid + "/payments").get(0).get("id").asLong();
+            String path = shop + "/tickets/" + paid + "/payments/" + payment;
+            send(403, path + "/void", Map.of("reason", "Oops"));
+            send(403, path + "/refund", Map.of("method", "CASH", "amount", 5, "reason", "Oops"));
         });
         setRole(204, otherId, "MANAGER");
         as(other, () -> {

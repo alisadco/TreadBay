@@ -122,18 +122,35 @@ def test_pay_a_deposit_then_the_rest_and_invoice(app):
     app.until(lambda: app.cards("Invoice") == [f"#{ticket}"], "the move did not last")
 
 
-def test_remove_a_payment(app):
+def test_refund_and_void_keep_the_history(app):
     ticket = app.new_ticket(("Flat repair", 100))
     app.post(f"/tickets/{ticket}/payments", {"method": "CARD", "amount": 30})
     app.reload()
     app.see("Deposit $30.00")
     app.open_ticket(ticket)
-    app.click("Remove")
-    app.answer("Remove this payment record?", yes=False)
-    app.see("Deposit paid: $30.00")
-    app.click("Remove")
-    app.answer("Remove this payment record?")
-    app.see("Unpaid")
+    app.see("Taken by Test User")
+    app.click("Refund")
+    app.fill("Refund ($)", 10)
+    app.click("Record refund")
+    app.see("Say why, for the payment history.")
+    app.fill("Reason", "Gave a discount")
+    app.click("Record refund")
+    app.see("Deposit paid: $20.00, $80.00 due", "Refund, Card, -$10.00", "Gave a discount")
+
+    app.click("Void")  # the refund; the payment can't be voided while it has one
+    app.fill("Reason", "Typed it twice")
+    app.click("Void refund")
+    app.see("Deposit paid: $30.00, $70.00 due", "Voided by Test User", "Typed it twice")
+    app.click("Void")
+    app.fill("Reason", "Wrong ticket")
+    app.click("Void payment")
+    app.see("Unpaid", "Wrong ticket")
+    assert app.driver.execute_script("const a = document.querySelector('.payments'); return a.scrollWidth <= a.clientWidth"), "the payments are too wide"
+    assert len(app.get(f"/tickets/{ticket}/payments")) == 2
+
+    app.click("Delete ticket")
+    app.answer("Delete this ticket?")
+    app.see("This ticket has a payment history, so it can’t be deleted.")
 
 
 def test_warns_before_losing_a_service_without_a_name(app):

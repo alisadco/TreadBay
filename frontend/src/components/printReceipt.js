@@ -1,11 +1,13 @@
 import { escape, printHtml } from './printHtml'
 import { money } from './money'
+import { paidIn } from './paymentMath'
 
 const row = (label, amount, cls = '') => `<tr class="${cls}"><td>${label}</td><td>${amount}</td></tr>`
 const KINDS = { part: 'Part', labor: 'Labor', misc: 'Misc' }
 
 export default function printReceipt({ shop, ticketId, customer, car, lines, total, tax, parts, labor, payments }) {
-  const paid = payments.reduce((sum, p) => sum + Number(p.amount), 0)
+  const counted = payments.filter((p) => !p.voided)
+  const paid = paidIn(counted)
   // one shaded heading per service, with its parts and labor under it
   const services = lines.map((line) => `<tbody><tr class="group">${line.qty > 1
     ? `<td>${escape(line.name)}</td><td>${line.qty}</td><td>${money(line.each)}</td>` : `<td colspan="3">${escape(line.name)}</td>`}<td>${money(line.price)}</td></tr>`
@@ -30,7 +32,7 @@ small{color:#666;margin-left:2mm}.totals{width:90mm;margin-left:auto;break-insid
 <thead><tr><th>Description</th><th>Qty / Hrs</th><th>Unit price</th><th>Amount</th></tr></thead>${services}</table>
 <table class="totals">${row('Parts and materials', money(parts))}${row('Labor', money(labor))}${row('Sales tax', money(tax))}
 ${row('Total', money(total), 'strong')}
-${payments.map((p) => row(`${p.method === 'CARD' ? 'Card' : 'Cash'} payment, ${escape(p.date)}`, money(p.amount))).join('')}
+${counted.map((p) => row(`${p.method === 'CARD' ? 'Card' : 'Cash'} ${p.refundOf ? 'refund' : 'payment'}, ${escape(p.date)}`, money(p.amount))).join('')}
 ${row('Amount paid', money(paid))}${row('Remaining balance', money(Math.max(0, total - paid)), 'due')}</table>
 <p class="thanks">Thank you!</p>`)
 }
