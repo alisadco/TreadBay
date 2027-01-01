@@ -2,7 +2,6 @@ package com.treadbay.backend.service;
 
 import com.treadbay.backend.dto.ServiceLineDto;
 import com.treadbay.backend.dto.TagDto;
-import com.treadbay.backend.dto.TagListRequest;
 import com.treadbay.backend.dto.TicketResponse;
 import com.treadbay.backend.dto.TicketUpdateRequest;
 import com.treadbay.backend.model.Customer;
@@ -25,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TicketService {
 
     private static final int MAX_DESCRIPTION = 1000;
+    private static final int MAX_TAGS = 10;
 
     private final TicketRepository tickets;
     private final CustomerRepository customers;
@@ -49,6 +49,11 @@ public class TicketService {
             .stream().map(TicketResponse::from).toList();
     }
 
+    public TicketResponse get(Long shopId, Long ticketId, Principal principal) {
+        access.requireMember(shopId, principal);
+        return tickets.findByIdAndShopId(ticketId, shopId).map(TicketResponse::from).orElseThrow(Errors::notFound);
+    }
+
     public Long create(Long shopId, Principal principal) {
         access.requireMember(shopId, principal);
         Ticket ticket = new Ticket();
@@ -56,9 +61,13 @@ public class TicketService {
         return tickets.save(ticket).getId();
     }
 
-    public void update(Long shopId, Long ticketId, TicketUpdateRequest request, Principal principal) {
+    /** Returns the new version, which the next save has to start from. */
+    public int update(Long shopId, Long ticketId, TicketUpdateRequest request, Principal principal) {
         access.requireMember(shopId, principal);
-        Ticket ticket = tickets.findByIdAndShopId(ticketId, shopId).orElseThrow(Errors::badRequest);
+        Ticket ticket = tickets.findLockedByIdAndShopId(ticketId, shopId).orElseThrow(Errors::badRequest);
+        if (request.version() != ticket.getVersion()) {
+            throw Errors.outdated("Someone else changed this ticket. Load the latest version, then make your change again.");
+        }
         Customer customer = findCustomer(shopId, request.customerId());
         Vehicle vehicle = findVehicle(shopId, request.vehicleId());
         if (vehicle != null && !mayUseCar(ticket, customer, vehicle)) throw Errors.badRequest();
@@ -66,7 +75,7 @@ public class TicketService {
         // an invoiced ticket can't grow past what has been paid
         if (total.compareTo(ticket.getTotal()) > 0 && total.compareTo(ticket.paid()) > 0
                 && board.isInvoiced(shopId, ticketId)) {
-            throw Errors.conflict();
+            throw Errors.conflict("This ticket is in Invoice, so it can’t cost more than what was paid.");
         }
         String names = request.serviceNames();
         ticket.setCustomer(customer);
@@ -75,15 +84,19 @@ public class TicketService {
         ticket.setTotal(total);
         ticket.setOdoIn(request.odoIn());
         ticket.setOdoOut(request.odoOut());
-        ticket.replaceTags(request.tags().stream().map(TagDto::toTag).toList());
         ticket.replaceServices(request.services().stream().map(ServiceLineDto::toLine).toList());
+        return ticket.nextVersion();
     }
 
-    public void saveTags(Long shopId, Long ticketId, TagListRequest request, Principal principal) {
-        access.requireMember(shopId, principal);
-        tickets.findByIdAndShopId(ticketId, shopId)
-            .orElseThrow(Errors::notFound)
-            .replaceTags(request.tags().stream().map(TagDto::toTag).toList());
+    // tags are added and removed one at a time, so they never collide with other changes to the ticket
+    public void addTag(Long shopId, Long ticketId, TagDto tag, Principal principal) {
+        Ticket ticket = lock(shopId, ticketId, principal);
+        ticket.addTag(tag.toTag());
+        if (ticket.getTags().size() > MAX_TAGS) throw Errors.conflict("A ticket can have at most " + MAX_TAGS + " tags.");
+    }
+
+    public void removeTag(Long shopId, Long ticketId, TagDto tag, Principal principal) {
+        lock(shopId, ticketId, principal).removeTag(tag.toTag());
     }
 
     public List<ServiceLineDto> services(Long shopId, Long ticketId, Principal principal) {
@@ -105,6 +118,11 @@ public class TicketService {
             tickets.delete(ticket);
         });
         board.removeTicket(shopId, ticketId);
+    }
+
+    private Ticket lock(Long shopId, Long ticketId, Principal principal) {
+        access.requireMember(shopId, principal);
+        return tickets.findLockedByIdAndShopId(ticketId, shopId).orElseThrow(Errors::notFound);
     }
 
     private Customer findCustomer(Long shopId, Long customerId) {

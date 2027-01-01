@@ -16,6 +16,7 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [notes, setNotes] = useState({}) // what each card shows about its notes, by ticket
   const asked = useRef(0)
   const [openId, setOpenId] = useState(null)
+  const [loads, setLoads] = useState(0) // starts the open ticket over, with what is on the server
   const [error, setError] = useState('')
   const api = ticketApi(shopId)
   const open = tickets.find((t) => t.id === openId)
@@ -80,9 +81,9 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
     await refresh()
   }
 
-  async function saveTags(ticketId, tags) {
+  async function saveTags(ticketId, { add: added, remove: removed }) {
     try {
-      await api.saveTags(ticketId, tags)
+      await (added ? api.addTag(ticketId, added) : api.removeTag(ticketId, removed))
       await refresh()
       setError('')
       return true
@@ -120,12 +121,12 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
       {error && <p role="alert">{error}</p>}
       {open && (
         <Window wide key={open.id} onClose={closeTicket}>
-        <TicketEditor ticket={open} shopName={shopName} canDelete={canDelete}
+        <TicketEditor key={loads} ticket={open} shopName={shopName} canDelete={canDelete}
           columns={[ESTIMATE, ...board.columns, INVOICE]}
           columnId={board.placements.find((p) => p.ticketId === open.id)?.columnId ?? ESTIMATE.id}
           onMove={(columnId) => move({ ticketId: open.id, columnId })} api={api} onDelete={remove} onChanged={refresh} onNotes={loadNotes}
           onProblem={(problem) => { unsaved.current = problem }} onClose={closeTicket}
-/>
+          onReload={() => setLoads((n) => n + 1)} />
         </Window>
       )}
       {words && shown.length === 0 && (

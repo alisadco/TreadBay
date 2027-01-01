@@ -1,7 +1,7 @@
 package com.treadbay.backend.controller;
 
 import com.treadbay.backend.dto.ServiceLineDto;
-import com.treadbay.backend.dto.TagListRequest;
+import com.treadbay.backend.dto.TagDto;
 import com.treadbay.backend.dto.TicketResponse;
 import com.treadbay.backend.dto.TicketUpdateRequest;
 import com.treadbay.backend.service.TicketService;
@@ -38,16 +38,27 @@ public class TicketController {
         return Map.of("id", ticketService.create(shopId, principal));
     }
 
+    @GetMapping("/{ticketId}")
+    public TicketResponse get(@PathVariable Long shopId, @PathVariable Long ticketId, Principal principal) {
+        return ticketService.get(shopId, ticketId, principal);
+    }
+
     @PostMapping("/{ticketId}")
-    public void update(@PathVariable Long shopId, @PathVariable Long ticketId,
+    public Map<String, Integer> update(@PathVariable Long shopId, @PathVariable Long ticketId,
             @Valid @RequestBody TicketUpdateRequest request, Principal principal) {
-        ticketService.update(shopId, ticketId, request, principal);
+        return Map.of("version", ticketService.update(shopId, ticketId, request, principal));
     }
 
     @PostMapping("/{ticketId}/tags")
-    public void saveTags(@PathVariable Long shopId, @PathVariable Long ticketId,
-            @Valid @RequestBody TagListRequest request, Principal principal) {
-        ticketService.saveTags(shopId, ticketId, request, principal);
+    public void addTag(@PathVariable Long shopId, @PathVariable Long ticketId,
+            @Valid @RequestBody TagDto request, Principal principal) {
+        ticketService.addTag(shopId, ticketId, request, principal);
+    }
+
+    @PostMapping("/{ticketId}/tags/remove")
+    public void removeTag(@PathVariable Long shopId, @PathVariable Long ticketId,
+            @Valid @RequestBody TagDto request, Principal principal) {
+        ticketService.removeTag(shopId, ticketId, request, principal);
     }
 
     @GetMapping("/{ticketId}/services")

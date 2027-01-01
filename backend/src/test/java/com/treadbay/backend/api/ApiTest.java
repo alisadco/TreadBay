@@ -116,8 +116,16 @@ abstract class ApiTest {
     /** A ticket with one service at this price. */
     long addTicket(int price) throws Exception {
         long id = addTicket();
-        send(200, shop + "/tickets/" + id, ticket(null, null, line("Rotate", price)));
+        save(200, id, ticket(null, null, line("Rotate", price)));
         return id;
+    }
+
+    /** Saves a ticket the way a screen that is up to date would. */
+    JsonNode save(int status, long ticketId, Map<String, Object> ticket) throws Exception {
+        var body = new HashMap<>(ticket);
+        body.put("version", read(200, shop + "/tickets").valueStream()
+            .filter(t -> t.get("id").asLong() == ticketId).mapToInt(t -> t.get("version").asInt()).findFirst().orElse(0));
+        return send(status, shop + "/tickets/" + ticketId, body);
     }
 
     static Map<String, Object> ticket(Long customerId, Long vehicleId, Map<?, ?>... services) {
@@ -125,7 +133,6 @@ abstract class ApiTest {
         body.put("customerId", customerId);
         body.put("vehicleId", vehicleId);
         body.put("services", List.of(services));
-        body.put("tags", List.of());
         return body;
     }
 

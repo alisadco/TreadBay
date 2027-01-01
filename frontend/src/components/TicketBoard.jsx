@@ -116,7 +116,7 @@ export default function TicketBoard({ tickets, columns: added, placements, onMov
                   onClick={(e) => !e.target.closest('a, button, label') && onOpen?.(ticket)}
                   onDragStart={(e) => { dragged.current = ticket.id; e.dataTransfer.setData('text/plain', ticket.id) }}
                   onDragEnd={() => { dragged.current = null; setOver(null) }}>
-                  <TicketCard {...ticket} date={column.id === INVOICE.id ? undefined : ticket.date} notes={notes[ticket.id]} onTags={onTags && ((tags) => onTags(ticket.id, tags))} />
+                  <TicketCard {...ticket} date={column.id === INVOICE.id ? undefined : ticket.date} notes={notes[ticket.id]} onTags={onTags && ((change) => onTags(ticket.id, change))} />
                 </div>
               ))}
             </div>

@@ -90,7 +90,7 @@ def test_revenue_and_profit(app):
     app.new_item(price=100, quantity=10)  # each one costs 35
     item = app.get("/inventory")[0]["id"]
     ticket = app.new_ticket()
-    app.post(f"/tickets/{ticket}", {"customerId": None, "vehicleId": None, "odoIn": None, "odoOut": None, "tags": [], "services": [
+    app.post(f"/tickets/{ticket}", {"customerId": None, "vehicleId": None, "odoIn": None, "odoOut": None, "version": 0, "services": [
         {"name": "Tires", "price": 220, "extra": '{"base":200,"rate":10}',
          "items": '[{"kind":"part","name":"Tire","qty":2,"price":100,"inventoryId":%d}]' % item}]})
     app.open("Reports")

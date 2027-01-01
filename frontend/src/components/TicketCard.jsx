@@ -54,7 +54,7 @@ export default function TicketCard({ id, car, customerName, phone, services: lin
       ) : notes?.total > 0 && (
         <p className="note-flag"><Icon name="note" size={14} />{notes.total} {notes.total === 1 ? 'note' : 'notes'}</p>
       )}
-      {(onTags || tags.length > 0) && <CardTags tags={tags} onSave={onTags} />}
+      {(onTags || tags.length > 0) && <CardTags tags={tags} onChange={onTags} />}
       <footer>
         {paid > 0 && (
           <span className={paid >= price ? 'badge good' : 'badge'}>{paid >= price ? 'Paid' : `Deposit ${money(paid)}`}</span>

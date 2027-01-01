@@ -18,7 +18,10 @@ import { cents, money, sum } from './money'
 import describe from './describe'
 import { MAX_QTY, MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
 
-export default function TicketEditor({ ticket, shopName, api, columns, columnId, canDelete, onMove, onChanged, onNotes, onProblem, onDelete, onClose }) {
+const OUTDATED = 412 // what the server answers when someone else saved the ticket first
+const outdatedError = () => Object.assign(new Error('Someone else changed this ticket. Load the latest version first.'), { status: OUTDATED })
+
+export default function TicketEditor({ ticket, shopName, api, columns, columnId, canDelete, onMove, onChanged, onNotes, onProblem, onDelete, onClose, onReload }) {
   const [customer, setCustomer] = useState(null)
   const [catalog, setCatalog] = useState([])
   const [chat, setChat] = useState(false)
@@ -35,7 +38,8 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   }, [])
   const [vehicleId, setVehicleId] = useState(ticket.vehicleId)
   const [odo, setOdo] = useState({ odoIn: ticket.odoIn ?? '', odoOut: ticket.odoOut ?? '' })
-  const tags = ticket.tags ?? [] // edited on the board card
+  const version = useRef(null) // of the ticket on screen
+  const [outdated, setOutdated] = useState(false) // someone else saved it first, so nothing here can be saved
   const [moving, setMoving] = useState(null) // the column that was picked, until the board has it
   const column = moving ?? columnId
   const [paid, setPaid] = useState(Number(ticket.paid) || 0)
@@ -47,14 +51,22 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [error, setError] = useState('')
   const [saveState, setSaveState] = useState('')
   const car = customer?.cars.find((c) => c.id === vehicleId)
-  const fail = (e) => { setError(e.message); setSaveState('') }
+  const fail = (e) => {
+    setSaveState('')
+    if (e.status !== OUTDATED) setError(e.message) // that has a message of its own, with a button
+  }
 
   useEffect(() => {
-    Promise.all([
-      ticket.customerId ? api.getCustomer(ticket.customerId) : null,
+    // the board may be a little behind. The version comes first, so what is read after it is never older
+    api.getTicket(ticket.id).then(async (latest) => [latest, ...await Promise.all([
+      latest.customerId ? api.getCustomer(latest.customerId) : null,
       api.ticketServices(ticket.id),
       api.profile(),
-    ]).then(([c, l, profile]) => {
+    ])]).then(([latest, c, l, profile]) => {
+      version.current = latest.version
+      setVehicleId(latest.vehicleId)
+      setOdo({ odoIn: latest.odoIn ?? '', odoOut: latest.odoOut ?? '' })
+      setPaid(Number(latest.paid) || 0)
       setCustomer(c)
       setShop(profile)
       setLines(l.map((line) => {
@@ -75,14 +87,15 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const nameless = (l) => !l.name.trim() && (itemsOf(l).length > 0 || Number(l.price) > 0)
   // asks before closing when something on screen would be lost
   const unsaved = problem || ((lines ?? []).some(nameless) ? 'A service without a name is not saved.' : '')
-  const losing = unsaved || (draft ? 'The note you typed was not sent.' : '')
+  const losing = (outdated && 'Your last change to this ticket was not saved.') || unsaved || (draft ? 'The note you typed was not sent.' : '')
   useEffect(() => { onProblem?.(losing) }, [losing])
   useEffect(() => () => onProblem?.(''), [])
 
   // writes the ticket with any changes that haven't reached state yet
   async function persist(changes = {}) {
+    if (outdated) throw outdatedError()
     if (problem) throw new Error(`Not saved yet. ${problem}`)
-    const next = { customer, vehicleId, odo, lines, tags, ...changes }
+    const next = { customer, vehicleId, odo, lines, ...changes }
     setSaveState('Saving…')
     const addedBefore = added.current
     const num = (v) => (v === '' ? null : Number(v))
@@ -91,12 +104,14 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       vehicleId: next.vehicleId,
       odoIn: num(next.odo.odoIn),
       odoOut: num(next.odo.odoOut),
-      tags: next.tags,
       services: next.lines.filter((l) => l.name.trim()).map((l) => {
         const items = cleanItems(itemsOf(l))
         const math = calc(l, items)
         return { name: l.name, qty: Number(l.qty), price: math.total, items: JSON.stringify(items), extra: JSON.stringify(math.extra) }
       }),
+    }, version).catch((e) => {
+      if (e.status === OUTDATED) setOutdated(true)
+      throw e
     })
     setSaveState('All changes saved')
     const newStock = await api.inventory() // saving moved parts in or out of stock
@@ -210,7 +225,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       <WindowHead onClose={onClose}>
         <div>
           <h2>#{ticket.id}: {lines[0]?.name || 'New ticket'}{lines.length > 1 && ` and ${lines.length - 1} more`}</h2>
-          <small role="status">{unsaved ? 'Not all changes are saved' : saveState}</small>
+          <small role="status">{unsaved || outdated ? 'Not all changes are saved' : saveState}</small>
         </div>
         <label>Workflow status
           <select value={column} onChange={(e) => changeColumn(e.target.value)}>
@@ -220,6 +235,11 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
         <button type="button" onClick={() => (customer ? setChat(true) : setError('Add a customer before sending a message.'))}>Message</button>
         <button type="button" onClick={print}>Print</button>
       </WindowHead>
+      {outdated && (
+        <p role="alert">Someone else changed this ticket, so your last change was not saved. Load the latest version, then make your change again.{' '}
+          <button className="btn-small" type="button" onClick={onReload}>Load the latest version</button>
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="order">
       <div className="stack">

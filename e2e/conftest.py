@@ -253,7 +253,7 @@ class App:
         """Each service is a name and a price."""
         ticket = self.post("/tickets")["id"]
         if services:
-            self.post(f"/tickets/{ticket}", {"customerId": None, "vehicleId": None, "odoIn": None, "odoOut": None, "tags": [],
+            self.post(f"/tickets/{ticket}", {"customerId": None, "vehicleId": None, "odoIn": None, "odoOut": None, "version": 0,
                                              "services": [{"name": n, "price": p, "items": "[]", "extra": "{}"} for n, p in services]})
         return ticket
 
@@ -287,8 +287,7 @@ def wait_for(url):
     raise RuntimeError(f"{url} never came up")
 
 
-@pytest.fixture(scope="session")
-def driver():
+def open_browser():
     wait_for(f"{BASE}/api/health")
     wait_for(GRID + "/status")
     options = webdriver.ChromeOptions()
@@ -296,6 +295,19 @@ def driver():
     options.unhandled_prompt_behavior = "ignore"
     driver = webdriver.Remote(GRID, options=options)
     driver.set_script_timeout(20)
+    return driver
+
+
+@pytest.fixture(scope="session")
+def driver():
+    driver = open_browser()
+    yield driver
+    driver.quit()
+
+
+@pytest.fixture(scope="session")
+def second_driver():
+    driver = open_browser()
     yield driver
     driver.quit()
 
@@ -306,9 +318,7 @@ def admin():
     return SiteAdmin()
 
 
-@pytest.fixture
-def visitor(driver, admin):
-    """The app with nobody logged in."""
+def start(driver, admin):
     try:
         driver.switch_to.alert.dismiss()  # left open by a test that failed
     except NoAlertPresentException:
@@ -319,6 +329,24 @@ def visitor(driver, admin):
     driver.execute_script("localStorage.clear()")
     app.reload()
     return app
+
+
+@pytest.fixture
+def visitor(driver, admin):
+    """The app with nobody logged in."""
+    return start(driver, admin)
+
+
+@pytest.fixture
+def coworker(app, second_driver, admin):
+    """Someone else in the same shop, in a browser of their own, as a tech."""
+    other = start(second_driver, admin)
+    other.new_account()
+    other.api("POST", "/api/shops/join", {"code": app.api("GET", "/api/auth/me")["shops"][0]["joinCode"]})
+    other.shop = app.shop
+    other.reload()
+    other.see("+ New ticket")
+    return other
 
 
 @pytest.fixture

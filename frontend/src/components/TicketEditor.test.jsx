@@ -93,7 +93,7 @@ describe('services', () => {
     await findService('four')
     const button = () => screen.getByRole('button', { name: 'Add Four tires' }).parentElement.textContent
     await until(() => expect(button()).toContain('enough for 3'))
-    server.replies['POST /tickets/1'] = () => new Promise((resolve) => { answerSave = () => resolve({}) })
+    server.replies['POST /tickets/1'] = () => new Promise((resolve) => { answerSave = () => resolve({ version: 4 }) })
     click('Add Four tires')
     await until(() => expect(saves()).toHaveLength(1))
     click('Add Four tires')
@@ -320,6 +320,50 @@ describe('payments', () => {
     expect(screen.getAllByText(/isn’t fully paid/)).not.toHaveLength(0)
     pick('Workflow status', 'work')
     await until(() => expect(server.sent('/board/tickets/1/move')).toEqual([{ columnId: 'work' }]))
+  })
+})
+
+describe('two people on one ticket', () => {
+  it('starts each save from the version the last one made', async () => {
+    await openTicket()
+    type('Price', '30')
+    await until(() => expect(saves()).toHaveLength(1))
+    type('Price', '40')
+    await until(() => expect(saves()).toHaveLength(2))
+    expect(saves().map((s) => s.version)).toEqual([3, 4])
+  })
+
+  it('starts from the latest version when the board is behind', async () => {
+    server.replies['GET /tickets/1'] = { ...ticket, version: 8, vehicleId: null, odoIn: 500 }
+    await openTicket()
+    type('Price', '30')
+    await until(() => expect(lastSave()).toMatchObject({ version: 8, vehicleId: null, odoIn: 500 }))
+  })
+
+  it('keeps what was typed when someone else saved first, until the latest version is loaded', async () => {
+    await openTicket()
+    server.refuse('POST /tickets/1', 412, 'Someone else changed this ticket.')
+    type('Price', '30')
+    expect(await screen.findByText(/your last change was not saved/)).toBeTruthy()
+    expect(screen.getByLabelText('Price').value).toBe('30')
+    expect(screen.getByText('Not all changes are saved')).toBeTruthy()
+
+    click('Record payment') // the total on screen may be wrong
+    expect(await screen.findByText('Someone else changed this ticket. Load the latest version first.')).toBeTruthy()
+    expect(server.sent('/tickets/1/payments')).toHaveLength(0)
+    expect(saves()).toHaveLength(1)
+    click('Close')
+    decide('was not saved', false)
+
+    server.replies['POST /tickets/1'] = ({ version }) => ({ version: version + 1 })
+    server.replies['GET /tickets'] = [{ ...ticket, version: 4 }]
+    server.replies['GET /tickets/1/services'] = [{ ...rotate, price: 55 }]
+    click('Load the latest version')
+    await until(() => expect(screen.getByLabelText('Price').value).toBe('55'))
+    expect(screen.queryByText(/your last change was not saved/)).toBeNull()
+    expect(saves()).toHaveLength(1)
+    type('Price', '60')
+    await until(() => expect(lastSave()).toMatchObject({ version: 4, services: [{ price: 60 }] }))
   })
 })
 

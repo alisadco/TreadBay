@@ -8,7 +8,7 @@ export const ann = { id: 7, name: 'Ann Lee', firstName: 'Ann', lastName: 'Lee', 
 export const tire = { id: 5, name: 'Tire', price: 100, cost: 60, quantity: 4, minQty: 2, maxQty: 8 }
 export const rotate = { name: 'Rotate', price: 20, items: '[]', extra: '{}' }
 export const ticket = {
-  id: 1, customerId: 7, vehicleId: 3, car: 'Red 2019 Honda Fit', customerName: 'Ann Lee', phone: '3135550199', service: 'Rotate', services: [{ name: 'Rotate', qty: 1 }],
+  id: 1, version: 3, customerId: 7, vehicleId: 3, car: 'Red 2019 Honda Fit', customerName: 'Ann Lee', phone: '3135550199', service: 'Rotate', services: [{ name: 'Rotate', qty: 1 }],
   price: 20, plate: 'MI ABC123', odoIn: null, odoOut: null, tags: [], paid: 0,
 }
 const shop = { id: 1, name: 'Tires', joinCode: 'ABCD2345', role: 'OWNER', access: 'PERMANENT', accessEnds: null, expired: false, turnedOff: false }
@@ -19,6 +19,9 @@ const defaults = () => ({
   'GET /api/auth/me': { id: 1, email: 'sam@example.com', fullName: 'Sam', defaultShopId: 1, shops: [shop], needsCode: false },
   'GET /board': { columns: [{ id: 'work', name: 'Working' }], placements: [] },
   'GET /tickets': [ticket],
+  'GET /tickets/1': () => server.replies['GET /tickets'].find((t) => t.id === 1),
+  'GET /tickets/2': () => server.replies['GET /tickets'].find((t) => t.id === 2),
+  'POST /tickets/1': ({ version }) => ({ version: version + 1 }),
   'GET /tickets/1/services': [rotate],
   'GET /tickets/1/payments': [],
   'GET /tickets/1/notes': { lastRead: 0, notes: [] },

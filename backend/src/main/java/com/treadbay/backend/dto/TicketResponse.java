@@ -8,7 +8,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
-public record TicketResponse(Long id, Long customerId, Long vehicleId, String car, String customerName,
+public record TicketResponse(Long id, int version, Long customerId, Long vehicleId, String car, String customerName,
     String phone, String service, BigDecimal price, String plate, Integer odoIn, Integer odoOut, String date,
     List<TagDto> tags, BigDecimal paid, List<ServiceCount> services) {
 
@@ -17,7 +17,7 @@ public record TicketResponse(Long id, Long customerId, Long vehicleId, String ca
     public static TicketResponse from(Ticket t) {
         Customer customer = t.getCustomer();
         Vehicle vehicle = t.getVehicle();
-        return new TicketResponse(t.getId(),
+        return new TicketResponse(t.getId(), t.getVersion(),
             customer == null ? null : customer.getId(),
             vehicle == null ? null : vehicle.getId(),
             vehicle == null ? "" : vehicle.describe(),

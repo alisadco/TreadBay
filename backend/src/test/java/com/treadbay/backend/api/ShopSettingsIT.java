@@ -43,7 +43,7 @@ class ShopSettingsIT extends ApiTest {
         long tire = read(200, shop + "/inventory").get(0).get("id").asLong();
         long ticket = addTicket();
         String items = "[{\"kind\":\"part\",\"name\":\"Tire\",\"qty\":4,\"price\":100,\"inventoryId\":" + tire + "}]";
-        send(200, shop + "/tickets/" + ticket, ticket(null, null, Map.of("name", "Tires", "price", 400, "items", items)));
+        save(200, ticket, ticket(null, null, Map.of("name", "Tires", "price", 400, "items", items)));
         assertEquals(6, stock());
         send(200, shop + "/tickets/" + ticket + "/delete");
         assertEquals(10, stock());

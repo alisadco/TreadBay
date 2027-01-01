@@ -255,7 +255,9 @@ def add_tickets(app, people, stock):
         else:
             ticket_id, already = app.post("/tickets")["id"], Decimal(0)
             app.post(f"/tickets/{ticket_id}", {"customerId": customer, "vehicleId": car, "services": lines, "odoIn": odometer, "odoOut": None,
-                                               "tags": [{"name": t, "color": TAGS[t]} for t in tags]})
+                                               "version": 0})
+            for tag in tags:
+                app.post(f"/tickets/{ticket_id}/tags", {"name": tag, "color": TAGS[tag]})
         due = {"full": total, "half": cents(total / 2), None: Decimal(0)}[paid] - already
         if due > 0:
             app.post(f"/tickets/{ticket_id}/payments", {"method": method, "amount": due})

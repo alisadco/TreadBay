@@ -276,12 +276,12 @@ describe('the shop’s board', () => {
     server.replies['GET /tickets'] = [{ ...ticket, tags: [tag] }]
     click('Add')
     expect((await screen.findByText('Rush')).style.color).toBe('rgb(17, 17, 17)') // dark text on yellow
-    expect(server.sent('/tickets/1/tags').at(-1)).toEqual({ tags: [{ name: 'Rush', color: '#1d4ed8' }] })
+    expect(server.sent('/tickets/1/tags').at(-1)).toEqual({ name: 'Rush', color: '#1d4ed8' })
 
     click('Add tag')
     fireEvent.dragStart(screen.getByLabelText('Tag name').closest('form'))
     click('Remove tag Rush')
-    await until(() => expect(server.sent('/tickets/1/tags').at(-1)).toEqual({ tags: [] }))
+    await until(() => expect(server.sent('/tickets/1/tags/remove')).toEqual([tag]))
     fireEvent.keyDown(screen.getByLabelText('Tag name'), { key: 'Escape' })
     expect(screen.queryByLabelText('Tag name')).toBeNull()
   })

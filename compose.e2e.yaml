@@ -27,6 +27,9 @@ services:
   browser:
     image: selenium/standalone-chromium:latest
     shm_size: 2gb
+    environment: # two browsers at once, for tests with two people
+      SE_NODE_MAX_SESSIONS: 2
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
   e2e:
     build: ./e2e
     depends_on: [web, browser]

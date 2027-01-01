@@ -13,7 +13,7 @@ async function post(url, { body, json } = {}) {
 // uses the server's own explanation when it gives one
 async function refusal(res, fallback) {
   const body = await res.json().catch(() => null)
-  return new Error(body?.message || fallback)
+  return Object.assign(new Error(body?.message || fallback), { status: res.status })
 }
 
 export async function getMe() {
@@ -179,7 +179,8 @@ export function ticketApi(shopId) {
     redeemCode: (code) => send('/registration-code', { code }),
     profile: () => read('/profile'),
     saveProfile: (profile) => send('/profile', profile),
-    saveTags: (id, tags) => send(`/tickets/${id}/tags`, { tags }),
+    addTag: (id, tag) => send(`/tickets/${id}/tags`, tag),
+    removeTag: (id, tag) => send(`/tickets/${id}/tags/remove`, tag),
     ticketServices: (id) => read(`/tickets/${id}/services`),
     noteSummaries: () => read('/notes'),
     notes: (id) => read(`/tickets/${id}/notes`),
@@ -190,7 +191,16 @@ export function ticketApi(shopId) {
     addPayment: (id, payment) => send(`/tickets/${id}/payments`, payment),
     removePayment: (id, paymentId) => send(`/tickets/${id}/payments/${paymentId}/delete`),
     newTicket: () => send('/tickets'),
-    saveTicket: (id, ticket) => send(`/tickets/${id}`, ticket),
+    // waits for a save that is still going, such as one from closing the ticket a moment ago
+    getTicket: async (id) => {
+      await pendingSave.catch(() => {})
+      return read(`/tickets/${id}`)
+    },
+    // version.current is the version on screen. Each save starts from the one the save before it made
+    saveTicket: (id, ticket, version) => inOrder(async () => {
+      const saved = await send(`/tickets/${id}`, { ...ticket, version: version.current })
+      version.current = saved.version
+    }),
     deleteTicket: (id) => send(`/tickets/${id}/delete`),
   }
 }

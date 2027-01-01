@@ -36,8 +36,9 @@ final class Errors {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, message);
     }
 
-    static ResponseStatusException conflict() {
-        return new ResponseStatusException(HttpStatus.CONFLICT);
+    /** The change was made from an older version than the one on the server. */
+    static ResponseStatusException outdated(String message) {
+        return new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, message);
     }
 
     static ResponseStatusException conflict(String message) {

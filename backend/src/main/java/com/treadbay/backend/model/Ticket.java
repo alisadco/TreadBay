@@ -37,6 +37,8 @@ public class Ticket {
     @Column(name = "odo_out")
     private Integer odoOut;
 
+    private int version;
+
     @ElementCollection
     @CollectionTable(name = "ticket_services", joinColumns = @JoinColumn(name = "ticket_id"))
     @OrderColumn(name = "position")
@@ -75,6 +77,10 @@ public class Ticket {
     public List<TicketTag> getTags() { return tags; }
     public List<TicketPayment> getPayments() { return payments; }
     public Instant getCreatedAt() { return createdAt; }
+    public int getVersion() { return version; }
+
+    /** Called on every save, while the ticket is locked. */
+    public int nextVersion() { return ++version; }
 
     public BigDecimal paid() {
         return payments.stream().map(TicketPayment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -93,8 +99,11 @@ public class Ticket {
         services.addAll(lines);
     }
 
-    public void replaceTags(List<TicketTag> newTags) {
-        tags.clear();
-        tags.addAll(newTags);
+    public void addTag(TicketTag tag) {
+        if (!tags.contains(tag)) tags.add(tag);
+    }
+
+    public void removeTag(TicketTag tag) {
+        tags.remove(tag);
     }
 }

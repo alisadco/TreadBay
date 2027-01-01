@@ -59,7 +59,7 @@ class ReportsIT extends ApiTest {
         long tire = addTire(50);
         long ticket = addTicket();
         // 400 minus a 10% discount is 360, plus 10% tax is 396
-        send(200, shop + "/tickets/" + ticket, ticket(null, null,
+        save(200, ticket, ticket(null, null,
             tires(tire, 4, 396, "{\"base\":400,\"kind\":\"discount\",\"value\":10,\"percent\":true,\"rate\":10}")));
         payAt("2026-03-02T12:00:00Z", ticket, 99);
         check(row(report("by=DAY&end=2026-03-10"), "2026-03-02"), 1, 90, 9, 50, 40);
@@ -75,10 +75,10 @@ class ReportsIT extends ApiTest {
         var line = new HashMap<>(tires(tire, 1, 440, "{\"base\":400,\"rate\":10}"));
         for (int bad : new int[] {0, 100}) {
             line.put("qty", bad);
-            send(400, shop + "/tickets/" + ticket, ticket(null, null, line));
+            save(400, ticket, ticket(null, null, line));
         }
         line.put("qty", 4);
-        send(200, shop + "/tickets/" + ticket, ticket(null, null, line, line("Rotate", 20)));
+        save(200, ticket, ticket(null, null, line, line("Rotate", 20)));
         assertEquals(6, read(200, shop + "/inventory").get(0).get("quantity").asInt());
         var services = read(200, shop + "/tickets/" + ticket + "/services");
         assertEquals(4, services.get(0).get("qty").asInt());
@@ -91,7 +91,7 @@ class ReportsIT extends ApiTest {
         check(row(report("by=DAY&end=2026-03-10"), "2026-03-02"), 1, 420, 40, 200, 220);
 
         line.put("qty", 2); // two tires go back
-        send(200, shop + "/tickets/" + ticket, ticket(null, null, line));
+        save(200, ticket, ticket(null, null, line));
         assertEquals(8, read(200, shop + "/inventory").get(0).get("quantity").asInt());
     }
 
@@ -99,7 +99,7 @@ class ReportsIT extends ApiTest {
     void countsSurchargesAndLosses() throws Exception {
         long tire = addTire(150);
         long ticket = addTicket();
-        send(200, shop + "/tickets/" + ticket, ticket(null, null,
+        save(200, ticket, ticket(null, null,
             tires(tire, 1, 121, "{\"base\":100,\"kind\":\"surcharge\",\"value\":10,\"rate\":10}"), line("Rotate", 20)));
         payAt("2026-03-02T12:00:00Z", ticket, 141);
         check(row(report("by=DAY&end=2026-03-10"), "2026-03-02"), 1, 130, 11, 150, -20);
@@ -110,13 +110,13 @@ class ReportsIT extends ApiTest {
         long tire = addTire(50);
         long ticket = addTicket();
         var two = ticket(null, null, tires(tire, 2, 200, "{}"));
-        send(200, shop + "/tickets/" + ticket, two);
+        save(200, ticket, two);
         payAt("2026-03-02T12:00:00Z", ticket, 200);
         saveItem(tire, 90);
-        send(200, shop + "/tickets/" + ticket, two); // saving the ticket again keeps the first cost
+        save(200, ticket, two); // saving the ticket again keeps the first cost
         check(row(report("by=DAY&end=2026-03-02"), "2026-03-02"), 1, 200, 0, 100, 100);
         send(204, shop + "/inventory/" + tire + "/delete");
-        send(200, shop + "/tickets/" + ticket, two);
+        save(200, ticket, two);
         check(row(report("by=DAY&end=2026-03-02"), "2026-03-02"), 1, 200, 0, 100, 100);
     }
 
@@ -124,7 +124,7 @@ class ReportsIT extends ApiTest {
     void aTicketLoweredAfterPaymentStillCountsAllTheMoney() throws Exception {
         long ticket = addTicket(100);
         payAt("2026-03-02T12:00:00Z", ticket, 100);
-        send(200, shop + "/tickets/" + ticket, ticket(null, null, line("Rotate", 80)));
+        save(200, ticket, ticket(null, null, line("Rotate", 80)));
         check(row(report("by=DAY&end=2026-03-02"), "2026-03-02"), 1, 100, 0, 0, 100);
     }
 

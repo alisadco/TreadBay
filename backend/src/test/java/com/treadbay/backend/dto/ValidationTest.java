@@ -135,10 +135,12 @@ class ValidationTest {
 
     @Test
     void tickets() {
-        ok(new TicketUpdateRequest(null, null, List.of(line("[]", "{}")), 5, 5, List.of(new TagDto("Rush", "#1d4ed8"))));
-        bad(new TicketUpdateRequest(null, null, List.of(), 5, 4, List.of()));
-        bad(new TicketUpdateRequest(null, null, List.of(), 10_000_000, null, List.of()));
-        bad(new TicketUpdateRequest(null, null, List.of(), null, null, List.of(new TagDto("Rush", "red"))));
+        ok(new TicketUpdateRequest(0, null, null, List.of(line("[]", "{}")), 5, 5));
+        ok(new TagDto("Rush", "#1d4ed8"));
+        bad(new TicketUpdateRequest(0, null, null, List.of(), 5, 4));
+        bad(new TicketUpdateRequest(0, null, null, List.of(), 10_000_000, null));
+        bad(new TicketUpdateRequest(null, null, null, List.of(), null, null));
+        bad(new TagDto("Rush", "red"));
         bad(new PaymentRequest("CASH", new BigDecimal("1.005")));
         bad(new PaymentRequest("CHECK", ONE));
     }
