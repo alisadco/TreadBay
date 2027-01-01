@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ShopBoard from './ShopBoard'
 import { printHtml } from './printHtml'
-import { ann, car, click, decide, rotate, server, ticket, tire, topWindow, type, until, startFakeServer } from '../test/fakeServer'
+import { ann, car, click, decide, lookAgain, rotate, server, ticket, tire, topWindow, type, until, startFakeServer } from '../test/fakeServer'
 
 vi.mock('./printHtml', async (original) => ({ ...await original(), printHtml: vi.fn() }))
 startFakeServer()
@@ -364,6 +364,55 @@ describe('two people on one ticket', () => {
     expect(saves()).toHaveLength(1)
     type('Price', '60')
     await until(() => expect(lastSave()).toMatchObject({ version: 4, services: [{ price: 60 }] }))
+  })
+})
+
+describe('what others do to an open ticket', () => {
+  it('says that someone changed it, and leaves what was typed alone', async () => {
+    await openTicket()
+    click('+ New service')
+    server.replies['GET /tickets'] = [{ ...ticket, version: 4 }]
+    server.replies['GET /tickets/1/services'] = [{ ...rotate, price: 55 }]
+    fireEvent.change(screen.getAllByLabelText('Price')[1], { target: { value: '7' } })
+    lookAgain()
+    expect(await screen.findByText(/Someone else just changed this ticket/)).toBeTruthy()
+    expect(screen.getAllByLabelText('Price').map((e) => e.value)).toEqual(['20', '7'])
+    click('Load the latest version')
+    decide('A service without a name is not saved.', false)
+    expect(screen.getAllByLabelText('Price')).toHaveLength(2)
+    click('Load the latest version')
+    decide('A service without a name is not saved.')
+    await until(() => expect(screen.getByLabelText('Price').value).toBe('55'))
+    expect(screen.queryByText(/Someone else just changed/)).toBeNull()
+  })
+
+  it('doesn’t mistake its own save for someone else’s', async () => {
+    await openTicket()
+    type('Price', '30')
+    server.replies['GET /tickets'] = [{ ...ticket, version: 4 }]
+    expect(await screen.findByText('All changes saved')).toBeTruthy()
+    lookAgain()
+    await new Promise((done) => setTimeout(done, 30))
+    expect(screen.queryByText(/Someone else just changed/)).toBeNull()
+  })
+
+  it('shows a payment someone else took and a move they made', async () => {
+    await openTicket()
+    server.replies['GET /tickets'] = [{ ...ticket, paid: 20 }]
+    server.replies['GET /tickets/1/payments'] = [{ id: 9, method: 'CASH', amount: 20, date: '2026-01-02' }]
+    server.replies['GET /board'].placements = [{ ticketId: 1, columnId: 'work' }]
+    lookAgain()
+    expect(await screen.findByText('Paid in full')).toBeTruthy()
+    expect(screen.getByLabelText('Workflow status').value).toBe('work')
+  })
+
+  it('closes when someone deletes it', async () => {
+    await openTicket()
+    server.replies['GET /tickets'] = []
+    lookAgain()
+    await screen.findByRole('alertdialog')
+    decide('Someone else deleted ticket #1.')
+    expect(screen.queryByText(/^Grand total/)).toBeNull()
   })
 })
 

@@ -95,6 +95,8 @@ export const decide = (words, yes = true) => {
   expect(box.textContent).toContain(words)
   fireEvent.click(within(box).getAllByRole('button').at(yes ? -1 : 0))
 }
+/** What happens when someone comes back to the tab, and every so often: the page looks for what others did. */
+export const lookAgain = () => fireEvent(document, new Event('visibilitychange'))
 /** The window opened last. */
 export const topWindow = () => within(screen.getAllByRole('dialog').at(-1))
 export const until = (check) => waitFor(check)

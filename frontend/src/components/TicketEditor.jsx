@@ -18,6 +18,7 @@ import { cents, money, sum } from './money'
 import describe from './describe'
 import { MAX_QTY, MAX_TICKET_SERVICES, firstError, serviceErrors } from './validate'
 
+const SAVING = 'Saving…'
 const OUTDATED = 412 // what the server answers when someone else saved the ticket first
 const outdatedError = () => Object.assign(new Error('Someone else changed this ticket. Load the latest version first.'), { status: OUTDATED })
 
@@ -39,6 +40,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   const [vehicleId, setVehicleId] = useState(ticket.vehicleId)
   const [odo, setOdo] = useState({ odoIn: ticket.odoIn ?? '', odoOut: ticket.odoOut ?? '' })
   const version = useRef(null) // of the ticket on screen
+  const [known, setKnown] = useState(null) // the same, for drawing
   const [outdated, setOutdated] = useState(false) // someone else saved it first, so nothing here can be saved
   const [moving, setMoving] = useState(null) // the column that was picked, until the board has it
   const column = moving ?? columnId
@@ -64,6 +66,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       api.profile(),
     ])]).then(([latest, c, l, profile]) => {
       version.current = latest.version
+      setKnown(latest.version)
       setVehicleId(latest.vehicleId)
       setOdo({ odoIn: latest.odoIn ?? '', odoOut: latest.odoOut ?? '' })
       setPaid(Number(latest.paid) || 0)
@@ -91,12 +94,21 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
   useEffect(() => { onProblem?.(losing) }, [losing])
   useEffect(() => () => onProblem?.(''), [])
 
+  // the board noticed a newer version than the one here, and it isn't from a save that is still going
+  const changed = !outdated && ticket.version > known && saveState !== SAVING
+
+  function reload() {
+    const extra = unsaved || (draft ? 'The note you typed was not sent.' : '')
+    if (!extra) return onReload()
+    ask(`${extra}\nLoad the latest version anyway?`, 'Load the latest version', onReload)
+  }
+
   // writes the ticket with any changes that haven't reached state yet
   async function persist(changes = {}) {
     if (outdated) throw outdatedError()
     if (problem) throw new Error(`Not saved yet. ${problem}`)
     const next = { customer, vehicleId, odo, lines, ...changes }
-    setSaveState('Saving…')
+    setSaveState(SAVING)
     const addedBefore = added.current
     const num = (v) => (v === '' ? null : Number(v))
     await api.saveTicket(ticket.id, {
@@ -113,6 +125,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       if (e.status === OUTDATED) setOutdated(true)
       throw e
     })
+    setKnown(version.current)
     setSaveState('All changes saved')
     const newStock = await api.inventory() // saving moved parts in or out of stock
     // a service added meanwhile isn't counted in it yet, and gets a save of its own
@@ -237,7 +250,12 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
       </WindowHead>
       {outdated && (
         <p role="alert">Someone else changed this ticket, so your last change was not saved. Load the latest version, then make your change again.{' '}
-          <button className="btn-small" type="button" onClick={onReload}>Load the latest version</button>
+          <button className="btn-small" type="button" onClick={reload}>Load the latest version</button>
+        </p>
+      )}
+      {changed && (
+        <p className="notice" role="status">Someone else just changed this ticket.{' '}
+          <button className="btn-small" type="button" onClick={reload}>Load the latest version</button>
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -358,7 +376,7 @@ export default function TicketEditor({ ticket, shopName, api, columns, columnId,
           <div className="money-row">Tax: <b>{money(tax)}</b></div>
           <div className="money-row grand">Grand total: <b>{money(total)}</b></div>
         </section>
-        <Payments api={api} ticketId={ticket.id} total={total} beforePay={persist}
+        <Payments api={api} ticketId={ticket.id} total={total} latestPaid={ticket.paid} beforePay={persist} onLoad={setPaid}
           onChange={(paidSum) => { setPaid(paidSum); setError(''); onChanged() }} />
         {canDelete && <button className="btn-danger" type="button" onClick={() => ask('Delete this ticket?', 'Delete', () => {
           autosave.cancel()

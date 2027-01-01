@@ -57,7 +57,9 @@ label.check { flex-direction: row; align-items: center; gap: .55rem; color: var(
 .field-error { color: var(--bad); font-weight: 500; }
 
 p[role='alert'], p.banner { padding: .65rem .9rem; border: 1px solid #f3c5c0; border-radius: var(--radius-small); background: var(--bad-soft); color: var(--bad); font-weight: 500; }
+p.notice { padding: .65rem .9rem; border-radius: var(--radius-small); background: var(--warn-soft); font-weight: 500; }
 [role='status'] { color: var(--muted); font-size: .9rem; }
+p.notice[role='status'] { color: var(--warn); }
 
 :where(fieldset) { min-width: 0; margin: 0; padding: 0; border: 0; }
 :where(legend) { padding: 0; margin-bottom: .5rem; font-size: .9rem; font-weight: 600; color: var(--muted); }

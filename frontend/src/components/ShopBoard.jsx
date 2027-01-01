@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import ask from './ask'
+import ask, { tell } from './ask'
 import TicketBoard from './TicketBoard'
 import TicketEditor from './TicketEditor'
 import { ESTIMATE, INVOICE, place } from './board'
@@ -7,7 +7,7 @@ import { addColumn, getBoard, getTickets, moveTicket, ticketApi } from '../api'
 import Window from './Window'
 import Icon from './Icon'
 
-const LOOK_EVERY = 30000 // for new notes
+const LOOK_EVERY = 30000 // for what other people did: moves, changed tickets and new notes
 
 export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [query, setQuery] = useState('')
@@ -15,24 +15,60 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
   const [tickets, setTickets] = useState([])
   const [notes, setNotes] = useState({}) // what each card shows about its notes, by ticket
   const asked = useRef(0)
+  const boardTurn = useRef(0) // goes up with every move and every look, so an older answer never replaces a newer board
+  const ticketTurn = useRef(0)
+  const dragging = useRef(false)
   const [openId, setOpenId] = useState(null)
+  const opened = useRef(null) // the same, for answers that arrive later
   const [loads, setLoads] = useState(0) // starts the open ticket over, with what is on the server
   const [error, setError] = useState('')
   const api = ticketApi(shopId)
   const open = tickets.find((t) => t.id === openId)
-  const refresh = async () => setTickets(await getTickets(shopId))
   const fail = (e) => setError(e.message)
   const unsaved = useRef('') // why the open ticket can't be saved, if anything
 
+  function show(ticketId) {
+    opened.current = ticketId
+    setOpenId(ticketId)
+  }
+
   function closeTicket() {
-    if (!unsaved.current) return setOpenId(null)
-    ask(`${unsaved.current}\nClose without saving?`, 'Close without saving', () => setOpenId(null))
+    if (!unsaved.current) return show(null)
+    ask(`${unsaved.current}\nClose without saving?`, 'Close without saving', () => show(null))
+  }
+
+  function showTickets(list) {
+    setTickets(list)
+    if (opened.current === null || list.some((t) => t.id === opened.current)) return
+    tell(`Someone else deleted ticket #${opened.current}.`)
+    show(null)
+  }
+
+  async function refresh() {
+    const turn = ++ticketTurn.current
+    const list = await getTickets(shopId)
+    if (turn === ticketTurn.current) showTickets(list)
+  }
+
+  async function refreshBoard() {
+    const turn = ++boardTurn.current
+    const latest = await getBoard(shopId)
+    if (turn === boardTurn.current) setBoard(latest)
+  }
+
+  // both at once, and never under a card that is being dragged
+  async function lookAround() {
+    if (dragging.current) return
+    const turns = [++boardTurn.current, ++ticketTurn.current]
+    const [latest, list] = await Promise.all([getBoard(shopId), getTickets(shopId)])
+    if (dragging.current) return
+    if (turns[1] === ticketTurn.current) showTickets(list)
+    if (turns[0] === boardTurn.current) setBoard(latest)
   }
 
   useEffect(() => {
-    Promise.all([getBoard(shopId), getTickets(shopId)])
-      .then(([b, t]) => { setTickets(t); setBoard(b) })
-      .catch(fail)
+    lookAround().catch(fail)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- lookAround only depends on the shop
   }, [shopId])
 
   async function loadNotes() {
@@ -43,22 +79,27 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
 
   useEffect(() => {
     loadNotes()
-    const look = () => { if (!document.hidden) loadNotes() }
+    const look = () => {
+      if (document.hidden) return
+      loadNotes()
+      lookAround().catch(() => {}) // the next look may work
+    }
     const timer = setInterval(look, LOOK_EVERY)
     document.addEventListener('visibilitychange', look)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', look) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadNotes only depends on the shop
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- both only depend on the shop
   }, [shopId])
 
   // shows a change right away; if the server refuses it, the board goes back to how it really is
   async function change(next, saving) {
+    boardTurn.current++
     setBoard(next)
     try {
       await saving
       setError('')
     } catch (e) {
       fail(e)
-      await Promise.all([getBoard(shopId).then(setBoard), refresh()]).catch(() => {})
+      await Promise.all([refreshBoard(), refresh()]).catch(() => {})
     }
   }
 
@@ -69,15 +110,21 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
     try {
       const { id } = await api.newTicket()
       await refresh()
-      setOpenId(id)
+      show(id)
     } catch (e) {
       fail(e)
     }
   }
 
   async function remove() {
-    await api.deleteTicket(openId)
-    setOpenId(null)
+    opened.current = null // so it isn't taken for someone else's doing
+    try {
+      await api.deleteTicket(openId)
+    } catch (e) {
+      opened.current = openId
+      throw e
+    }
+    show(null)
     await refresh()
   }
 
@@ -133,7 +180,7 @@ export default function ShopBoard({ shopId, shopName, canDelete = true }) {
         <p className="empty" role="status">No tickets match “{query.trim()}”. <button className="link" type="button" onClick={() => setQuery('')}>Clear search</button></p>
       )}
       <TicketBoard tickets={tickets} notes={notes} matches={(t) => shown.includes(t)} columns={board.columns} placements={board.placements}
-        onMove={move} onAddColumn={add} onTags={saveTags} onOpen={(t) => setOpenId(t.id)} />
+        onMove={move} onAddColumn={add} onTags={saveTags} onOpen={(t) => show(t.id)} onDrag={(on) => { dragging.current = on }} />
     </>
   )
 }

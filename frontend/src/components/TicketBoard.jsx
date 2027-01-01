@@ -11,11 +11,12 @@ const PAGE = 20
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
 
 /** placements is the order of the cards. The board only asks for changes; whoever shows it passes the new lists back. */
-export default function TicketBoard({ tickets, columns: added, placements, onMove, onAddColumn, onOpen, onTags, matches = () => true, notes = {} }) {
+export default function TicketBoard({ tickets, columns: added, placements, onMove, onAddColumn, onOpen, onTags, onDrag, matches = () => true, notes = {} }) {
   const columns = [ESTIMATE, ...added, INVOICE]
   const [limits, setLimits] = useState({})
   const [over, setOver] = useState(null) // { columnId, ticketId, side }: where a dragged card would land
   const dragged = useRef(null) // the id of the card being dragged
+  const hold = (id) => { dragged.current = id; onDrag?.(id !== null) }
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
@@ -73,7 +74,7 @@ export default function TicketBoard({ tickets, columns: added, placements, onMov
   function drop(e, column, inColumn, limit) {
     e.preventDefault()
     setOver(null)
-    dragged.current = null // a card that changes column is redrawn, and then dragend never comes
+    hold(null) // a card that changes column is redrawn, and then dragend never comes
     const id = Number(e.dataTransfer.getData('text/plain'))
     const spot = id && spotFor(e, inColumn, limit, id)
     if (spot) move(id, column.id, spot.beforeId)
@@ -114,8 +115,8 @@ export default function TicketBoard({ tickets, columns: added, placements, onMov
                   className={over?.ticketId === ticket.id ? `drop-${over.side}` : undefined}
                   onKeyDown={(e) => e.key === 'Enter' && onOpen?.(ticket)}
                   onClick={(e) => !e.target.closest('a, button, label') && onOpen?.(ticket)}
-                  onDragStart={(e) => { dragged.current = ticket.id; e.dataTransfer.setData('text/plain', ticket.id) }}
-                  onDragEnd={() => { dragged.current = null; setOver(null) }}>
+                  onDragStart={(e) => { hold(ticket.id); e.dataTransfer.setData('text/plain', ticket.id) }}
+                  onDragEnd={() => { hold(null); setOver(null) }}>
                   <TicketCard {...ticket} date={column.id === INVOICE.id ? undefined : ticket.date} notes={notes[ticket.id]} onTags={onTags && ((change) => onTags(ticket.id, change))} />
                 </div>
               ))}

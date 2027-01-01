@@ -5,7 +5,7 @@ import ColumnManager from './ColumnManager'
 import ShopBoard from './ShopBoard'
 import TicketBoard from './TicketBoard'
 import { place } from './board'
-import { click, decide, server, ticket, type, until, startFakeServer } from '../test/fakeServer'
+import { click, decide, lookAgain, server, ticket, type, until, startFakeServer } from '../test/fakeServer'
 
 startFakeServer()
 
@@ -252,6 +252,55 @@ describe('the shop’s board', () => {
     type('Column name', 'Parts')
     click('Add column')
     await until(() => expect(server.sent('/board/columns')).toEqual([{ id: expect.any(String), name: 'Parts' }]))
+  })
+
+  const moved = { columns: [{ id: 'work', name: 'Working' }], placements: [{ ticketId: 1, columnId: 'work' }] }
+
+  it('shows what other people did, without reloading', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    try {
+      await open()
+      server.replies['GET /board'] = moved
+      server.replies['GET /tickets'] = [ticket, other]
+      vi.advanceTimersByTime(30000)
+      await until(() => expect(cards('Working')).toEqual(['#1']))
+      expect(cards('Estimate')).toEqual(['#2'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('doesn’t change the board under a card that is being dragged', async () => {
+    await open()
+    fireEvent.dragStart(cardOf(1), drag(1))
+    const before = server.requests.filter((r) => r.path === '/board').length
+    lookAgain()
+    await new Promise((done) => setTimeout(done, 30))
+    expect(server.requests.filter((r) => r.path === '/board')).toHaveLength(before)
+    fireEvent.dragEnd(cardOf(1))
+    lookAgain()
+    await until(() => expect(server.requests.filter((r) => r.path === '/board')).toHaveLength(before + 1))
+  })
+
+  it('ignores an answer from before a move', async () => {
+    await open()
+    let answer
+    server.replies['GET /board'] = () => new Promise((resolve) => { answer = () => resolve({ ...moved, placements: [] }) })
+    lookAgain()
+    await until(() => expect(answer).toBeTruthy())
+    fireEvent.drop(column('Working'), drag(1))
+    answer()
+    await new Promise((done) => setTimeout(done, 30))
+    expect(cards('Working')).toEqual(['#1'])
+  })
+
+  it('stays as it is when a look fails', async () => {
+    await open()
+    server.refuse('GET /board', 500)
+    lookAgain()
+    await new Promise((done) => setTimeout(done, 30))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(cards('Estimate')).toEqual(['#1'])
   })
 
   it('says when the board can’t be loaded', async () => {

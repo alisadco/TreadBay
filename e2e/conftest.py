@@ -95,11 +95,12 @@ class App:
         self.driver = driver
         self.admin = admin
         self.shop = None
+        self.patience = 15  # seconds
 
     def until(self, check, message=""):
         ignored = [StaleElementReferenceException, ElementClickInterceptedException, ElementNotInteractableException]
         try:
-            return WebDriverWait(self.driver, 15, 0.1, ignored).until(lambda _: check())
+            return WebDriverWait(self.driver, self.patience, 0.1, ignored).until(lambda _: check())
         except TimeoutException:
             pass
         try:
@@ -183,6 +184,10 @@ class App:
         self.click("Close")
         self.until(lambda: len(self.driver.find_elements(By.CSS_SELECTOR, "dialog[open]")) < count, "the window stayed open")
 
+    def look_again(self):
+        """What the page does when someone comes back to its tab, instead of waiting for its next look."""
+        self.driver.execute_script("document.dispatchEvent(new Event('visibilitychange'))")
+
     def reload(self):
         self.driver.get(BASE)
         self.driver.execute_script(WATCH_PAGE)
@@ -207,6 +212,11 @@ class App:
 
     def drag(self, thing, target, y=0):
         """Really drags with the mouse. y moves the drop above or below the middle."""
+        focused = lambda: self.driver.execute_script("return document.hasFocus()")
+        if not focused():  # with two browsers open, the first press only brings this one to the front
+            self.find("//h2").click()
+            self.until(focused, "the browser did not come to the front")
+            time.sleep(0.3)
         (ActionChains(self.driver).move_to_element(thing).click_and_hold().move_by_offset(8, 8).pause(0.1)
          .move_to_element_with_offset(target, 0, y).pause(0.1).move_by_offset(1, 1).pause(0.1).release().perform())
 
